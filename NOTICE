@@ -1,0 +1,34 @@
+NOTICE
+
+openchaos
+=========
+
+This product includes software developed for the openchaos project.
+
+Third-party attributions
+------------------------
+
+### Hegel (property-based testing)
+
+openchaos uses @hegeldev/hegel for property-based testing.
+
+- Website: https://hegel.dev/
+- TypeScript library: https://github.com/hegeldev/hegel-typescript
+- Core / protocol: https://github.com/hegeldev/hegel-core
+- License: MIT
+- Copyright (c) 2026 Antithesis, LLC
+
+Hegel’s TestCase.draw(generator) API and shrinking model are the PBT foundation
+for openchaos. See Hegel documentation for the protocol and language bindings
+(Rust, Go, C++, TypeScript, Java, OCaml).
+
+### CodSpeed (reference architecture only)
+
+openchaos’s measurement harness is informed by CodSpeed’s runner / simulation
+ideas (single-run deterministic measurement, instrumented regions, excluding
+nondeterministic external work from the primary metric). CodSpeed code is not
+vendored.
+
+- Repository: https://github.com/CodSpeedHQ/codspeed
+- License: Apache License 2.0
+- Docs: https://codspeed.io/docs/instruments/cpu
