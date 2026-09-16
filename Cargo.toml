@@ -1,0 +1,21 @@
+[package]
+name = "openchaos"
+version = "0.1.0"
+edition = "2021"
+description = "Deterministic simulation with first-class property-based testing"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["simulation", "property-based-testing", "deterministic", "testing"]
+categories = ["development-tools::testing", "simulation"]
+
+[dependencies]
+
+[dev-dependencies]
+
+[[example]]
+name = "lru_capacity"
+path = "examples/lru_capacity.rs"
+
+[[example]]
+name = "sim_bench"
+path = "examples/sim_bench.rs"
