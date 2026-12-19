@@ -1,7 +1,7 @@
 use crate::sim::Clock;
+use alloc::collections::BinaryHeap;
 use core::cmp::{Ordering, Reverse};
 use core::fmt;
-use std::collections::BinaryHeap;
 
 /// Insertion order of an event. Breaks ties between events due at the same time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

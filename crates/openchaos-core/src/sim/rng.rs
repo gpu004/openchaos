@@ -98,6 +98,7 @@ const fn low_u32(value: u64) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec::Vec;
 
     #[test]
     fn same_seed_same_stream() {

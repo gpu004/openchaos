@@ -1,6 +1,7 @@
 //! Node identity, the user state machine trait, and its handler context.
 
 use crate::sim::{Clock, SimRng};
+use alloc::vec::Vec;
 
 /// Index of a node in a [`crate::Cluster`], assigned in construction order from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

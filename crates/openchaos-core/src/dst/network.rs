@@ -3,7 +3,7 @@
 use super::node::NodeId;
 use super::trace::DropReason;
 use crate::sim::{Clock, SimRng};
-use std::collections::{BTreeMap, BTreeSet};
+use alloc::collections::{BTreeMap, BTreeSet};
 
 const PER_MILLION: u64 = 1_000_000;
 
