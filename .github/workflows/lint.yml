@@ -39,20 +39,24 @@ jobs:
           rustup default "$TOOLCHAIN"
         env:
           TOOLCHAIN: ${{ matrix.toolchain }}
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           key: ${{ matrix.toolchain }}
       - run: sudo apt-get update && sudo apt-get install -y valgrind
-      - if: matrix.toolchain == 'stable'
-        run: cargo fmt --all -- --check
-      - if: matrix.toolchain != '1.86'
-        run: cargo clippy --workspace --all-targets --all-features
-      - run: cargo test --workspace --all-targets
-      - run: |
-          cargo build -p openchaos-bench --example sim_events
-          cargo test -p openchaos-bench --test determinism -- --ignored
-      - if: matrix.toolchain == 'stable'
-        run: cargo doc --workspace --no-deps
+      - if: github.event_name == 'schedule'
+        run: cargo update
+        env:
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+      - run: sh scripts/check.sh rust
+        env:
+          HEGEL_DATABASE: ${{ runner.temp }}/hegel
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ matrix.toolchain }}
+          path: |
+            Cargo.lock
+            ${{ runner.temp }}/hegel
 
   repo:
     name: repo hygiene
@@ -63,12 +67,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: crate-ci/typos@53821664afd79bb88fcdd22fdc2f49d8d3f6cac9 # v1
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - run: sh scripts/lint-arch.sh
-      - run: uvx taplo fmt --check
-      - run: uvx --from shellcheck-py shellcheck scripts/*.sh .githooks/*
-      - run: uvx --from actionlint-py actionlint
-      - run: uvx zizmor --pedantic .github/workflows
+      - run: sh scripts/check.sh repo
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '' }}
