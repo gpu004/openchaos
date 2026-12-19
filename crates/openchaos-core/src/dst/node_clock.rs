@@ -11,6 +11,8 @@ pub const MAX_DRIFT_PPM: u32 = 999_999;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClockConfig {
     /// Each node's offset is drawn uniformly from `-max_skew..=max_skew` ticks.
+    /// A clock that starts `n` ticks behind reads 0 until `n` ticks have passed,
+    /// and timers set on it wait that long as well.
     pub max_skew: u64,
     /// Each node's rate error is drawn uniformly from `-max_drift_ppm..=max_drift_ppm`
     /// parts per million, capped at [`MAX_DRIFT_PPM`].
@@ -63,8 +65,22 @@ impl NodeClock {
 }
 
 fn draw_signed(rng: &mut SimRng, max: u64) -> i128 {
-    let span = max.saturating_mul(2).saturating_add(1);
-    i128::from(rng.gen_range(span)) - i128::from(max)
+    let span = i128::from(max) * 2 + 1;
+    let offset = match u64::try_from(span) {
+        Ok(span) => i128::from(rng.gen_range(span)),
+        Err(_) => draw_65_bits_below(rng, span),
+    };
+    offset - i128::from(max)
+}
+
+/// Uniform in `0..bound`, for a `bound` above `u64::MAX` that fits in 65 bits.
+fn draw_65_bits_below(rng: &mut SimRng, bound: i128) -> i128 {
+    loop {
+        let wide = i128::from(rng.next_u64()) * 2 + i128::from(rng.gen_bool());
+        if wide < bound {
+            return wide;
+        }
+    }
 }
 
 fn saturate(ticks: i128) -> Clock {

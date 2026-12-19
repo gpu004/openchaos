@@ -46,6 +46,24 @@ fn one_node(seed: u64, clock: ClockConfig, delay: u64) -> Cluster<OneTimer> {
 }
 
 #[test]
+fn largest_max_skew_draws_fast_and_slow_clocks() {
+    let config = SimConfig {
+        clock: ClockConfig {
+            max_skew: u64::MAX,
+            max_drift_ppm: 0,
+        },
+        ..SimConfig::default()
+    };
+    let nodes = (0..1000).map(|_| OneTimer::new(0)).collect();
+    let cluster = Cluster::new(Seed::new(1), config, nodes);
+    let ahead = cluster
+        .ids()
+        .filter(|&id| cluster.local_clock(id) > Clock::new(0))
+        .count();
+    assert!((400..600).contains(&ahead), "{ahead} of 1000 run ahead");
+}
+
+#[test]
 fn timer_a_slow_clock_cannot_reach_never_fires() {
     let clock = ClockConfig {
         max_skew: 0,
