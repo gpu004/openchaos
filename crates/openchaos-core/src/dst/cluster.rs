@@ -287,8 +287,9 @@ impl<N: Node> Cluster<N> {
     fn set_timer(&mut self, node: NodeId, delay: u64, tag: u64) {
         let now = self.now();
         let slot = &self.slots[node.index()];
-        let target = slot.clock.local(now).after(delay);
-        let at = slot.clock.global_at(target, now);
+        let Some(at) = slot.clock.due(now, delay) else {
+            return;
+        };
         let incarnation = slot.incarnation;
         self.queue(
             at,

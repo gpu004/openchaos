@@ -111,6 +111,7 @@ impl<'a, M> Ctx<'a, M> {
     }
 
     /// Fires [`Node::on_timer`] with `tag` once the local clock has advanced by `delay` ticks.
+    /// Never fires if that clock can't advance so far by global time `u64::MAX`.
     pub fn set_timer(&mut self, delay: u64, tag: u64) {
         self.effects.push(Effect::Timer { delay, tag });
     }

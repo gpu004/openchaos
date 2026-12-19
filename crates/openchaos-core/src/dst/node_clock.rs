@@ -41,7 +41,16 @@ impl NodeClock {
         saturate(scaled + self.skew)
     }
 
+    /// When a timer set at `now` fires: once the local reading has advanced by `delay`.
+    /// `None` if the clock doesn't get there by global time `u64::MAX`.
+    pub(crate) fn due(self, now: Clock, delay: u64) -> Option<Clock> {
+        let target = Clock::new(self.local(now).ticks().checked_add(delay)?);
+        let at = self.global_at(target, now);
+        (self.local(at) >= target).then_some(at)
+    }
+
     /// Earliest global time at or after `now` whose local reading is at least `target`.
+    /// Gives `u64::MAX` if no representable time is late enough.
     pub(crate) fn global_at(self, target: Clock, now: Clock) -> Clock {
         let needed = i128::from(target.ticks()) - self.skew;
         let global = if needed <= 0 || target == Clock::default() {

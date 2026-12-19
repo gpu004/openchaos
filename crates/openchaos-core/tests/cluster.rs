@@ -1,0 +1,86 @@
+//! Regression tests for what [`Cluster`] promises at its edges.
+
+use openchaos_core::{Clock, ClockConfig, Cluster, Ctx, Node, NodeId, Seed, SimConfig};
+
+const MAX_STEPS: u64 = 10;
+
+#[derive(Debug, Default)]
+struct OneTimer {
+    delay: u64,
+    advanced: Option<u64>,
+    armed_at: u64,
+}
+
+impl OneTimer {
+    fn new(delay: u64) -> Self {
+        Self {
+            delay,
+            ..Self::default()
+        }
+    }
+}
+
+impl Node for OneTimer {
+    type Msg = ();
+
+    fn on_start(&mut self, ctx: &mut Ctx<'_, ()>) {
+        self.armed_at = ctx.now().ticks();
+        ctx.set_timer(self.delay, 0);
+    }
+
+    fn on_message(&mut self, _ctx: &mut Ctx<'_, ()>, _from: NodeId, _msg: ()) {}
+
+    fn on_timer(&mut self, ctx: &mut Ctx<'_, ()>, _tag: u64) {
+        self.advanced = Some(ctx.now().ticks() - self.armed_at);
+    }
+
+    fn on_restart(&mut self, _ctx: &mut Ctx<'_, ()>) {}
+}
+
+fn one_node(seed: u64, clock: ClockConfig, delay: u64) -> Cluster<OneTimer> {
+    let config = SimConfig {
+        clock,
+        ..SimConfig::default()
+    };
+    Cluster::new(Seed::new(seed), config, vec![OneTimer::new(delay)])
+}
+
+#[test]
+fn timer_a_slow_clock_cannot_reach_never_fires() {
+    let clock = ClockConfig {
+        max_skew: 0,
+        max_drift_ppm: 999_999,
+    };
+    let delay = 1 << 60;
+    let mut never = 0;
+    for seed in 0..200 {
+        let mut cluster = one_node(seed, clock, delay);
+        assert!(cluster.run(MAX_STEPS).drained);
+        if let Some(advanced) = cluster.node(NodeId::new(0)).advanced {
+            assert!(advanced >= delay, "seed {seed}: fired after {advanced}");
+        } else {
+            assert_eq!(cluster.now(), Clock::new(0));
+            never += 1;
+        }
+    }
+    assert!(never > 0);
+}
+
+#[test]
+fn timer_due_after_the_last_local_tick_never_fires() {
+    let clock = ClockConfig {
+        max_skew: 1_000,
+        max_drift_ppm: 0,
+    };
+    let mut ahead = 0;
+    for seed in 0..20 {
+        let mut cluster = one_node(seed, clock, u64::MAX);
+        if cluster.local_clock(NodeId::new(0)) > Clock::new(0) {
+            assert!(cluster.run(MAX_STEPS).drained);
+            assert_eq!(cluster.node(NodeId::new(0)).advanced, None, "seed {seed}");
+            assert_eq!(cluster.now(), Clock::new(0));
+            ahead += 1;
+        }
+    }
+    assert!(ahead > 0);
+}
