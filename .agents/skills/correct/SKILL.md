@@ -1,6 +1,6 @@
 ---
 name: correct
-description: "Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct."
+description: "Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Use for /correct, each time the operator corrects you, and when CI fails on main."
 ---
 
 # Correct
@@ -11,7 +11,9 @@ Assume every contributor is an agent that sees only the files it opened, copies 
 
 ## Find the mistake classes
 
-First, read recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+First, read failed CI runs (`gh run list --status failure`, then `gh run view <id> --log-failed`), recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Include scheduled runs on main, because no PR shows them. Group the mistakes into classes. A class counts once it has happened twice, or once if it is still failing.
+
+Look for causes outside the repo too: a new upstream release, an unpinned tool, a GitHub setting, or a setup step that a clone never ran. Pin the version, or make `scripts/check.sh` fail when the setup is missing. If only the operator can change the cause, name the exact setting and ask.
 
 ## Fix each class at the highest level that works
 
@@ -22,10 +24,14 @@ First, read recent commits, reverts, review comments, agent instruction files, a
 
 ## Fix and prove
 
-Then fix the most frequent classes now, one commit each. Prove each new check fails on a real past mistake. Run the same command locally and in CI. Exceptions go on the offending line with a reason, an expiry date, and a human's approval.
+Then fix the most frequent classes now, one commit each. Prove each new check fails on a real past mistake. Run the same command locally and in CI. Exceptions go on the offending line with a reason.
 
-## Keep the rule table
+## Check that the fix held
 
-Last, keep a table in the agent instruction file that pairs each rule with what enforces it. When the operator corrects you, fix the mistake and add the rule. If the rule was already there and nothing enforces it, that's a repeat, so fix it at the highest level in the same change. Drop a rule once its mistake can't happen.
+A merged fix is not finished until the check that failed has passed on main. Read the next run of the same kind. For a scheduled run, ask the operator before starting one early with `gh workflow run lint.yml --ref main`. If it is still red, the class is still open.
 
-**Reply:** each class with its evidence, the level you picked, and why a higher level didn't work.
+## Keep the rules short
+
+Add a rule to `AGENTS.md` only when no type, lint or script can enforce it, and say why. If the mistake broke a rule that was already there, the rule did not work, so fix the mistake at a higher level in the same change. Delete a rule once its mistake can't happen.
+
+**Reply:** each class with its evidence, the level you picked, why a higher level didn't work, and the run that shows the fix held or what is still waiting on one.
