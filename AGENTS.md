@@ -44,7 +44,7 @@ Skills live in `.agents/skills/`. Run them on every change, not only when asked:
 | When | Skill |
 | --- | --- |
 | Before opening or updating a PR, on the branch diff | `deslop`, then `no-comments` |
-| Before opening a PR that adds or restructures modules | `thermo-nuclear-code-quality-review` |
+| Before opening a PR that adds or restructures modules | `structural-review` |
 | Any prose you write: README, PR descriptions, doc comments | `unslop` |
 | The operator corrects a mistake an agent already made once | `correct` |
 | Questions about how or why existing code works | `how`, `why` |
