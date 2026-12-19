@@ -1,6 +1,6 @@
 //! Regression tests for what [`Cluster`] promises at its edges.
 
-use openchaos_core::{Clock, ClockConfig, Cluster, Ctx, Node, NodeId, Seed, SimConfig};
+use openchaos_core::{Clock, ClockConfig, Cluster, Ctx, Fault, Node, NodeId, Seed, SimConfig};
 
 const MAX_STEPS: u64 = 10;
 
@@ -101,4 +101,22 @@ fn timer_due_after_the_last_local_tick_never_fires() {
         }
     }
     assert!(ahead > 0);
+}
+
+#[test]
+fn crash_discards_timers_without_spending_time_or_steps() {
+    let a = NodeId::new(0);
+    let nodes = vec![OneTimer::new(1_000_000), OneTimer::new(5)];
+    let mut cluster = Cluster::new(Seed::new(1), SimConfig::default(), nodes);
+    cluster
+        .schedule_fault(Clock::new(1), Fault::Crash(a))
+        .unwrap();
+    cluster
+        .schedule_fault(Clock::new(2), Fault::Restart(a))
+        .unwrap();
+    let summary = cluster.run(MAX_STEPS);
+    assert!(summary.drained);
+    assert_eq!((cluster.now(), summary.delivered), (Clock::new(5), 3));
+    assert_eq!(cluster.node(a).advanced, None);
+    assert_eq!(cluster.node(NodeId::new(1)).advanced, Some(5));
 }

@@ -27,7 +27,6 @@ enum Event<M> {
     Timer {
         node: NodeId,
         tag: u64,
-        incarnation: u64,
     },
     Request {
         to: NodeId,
@@ -42,7 +41,6 @@ struct Slot<N> {
     node: N,
     clock: NodeClock,
     up: bool,
-    incarnation: u64,
 }
 
 /// A deterministic cluster: same seed, config, nodes, and faults give the same [`Trace`].
@@ -66,7 +64,6 @@ impl<N: Node> Cluster<N> {
                 node,
                 clock: NodeClock::draw(config.clock, world.rng()),
                 up: true,
-                incarnation: 0,
             })
             .collect();
         let mut cluster = Self {
@@ -120,11 +117,7 @@ impl<N: Node> Cluster<N> {
                 msg,
                 payload,
             } => self.deliver(at, from, to, msg, payload),
-            Event::Timer {
-                node,
-                tag,
-                incarnation,
-            } => self.fire(at, node, tag, incarnation),
+            Event::Timer { node, tag } => self.fire(at, node, tag),
             Event::Request { to, msg, payload } => self.request(at, to, msg, payload),
             Event::Fault(fault) => self.apply(at, fault),
         }
@@ -204,11 +197,7 @@ impl<N: Node> Cluster<N> {
         self.invoke(to, |node, ctx| node.on_request(ctx, payload));
     }
 
-    fn fire(&mut self, at: Clock, node: NodeId, tag: u64, incarnation: u64) {
-        let slot = &self.slots[node.index()];
-        if !slot.up || slot.incarnation != incarnation {
-            return;
-        }
+    fn fire(&mut self, at: Clock, node: NodeId, tag: u64) {
         self.trace.push(TraceEntry::Timer { at, node, tag });
         self.invoke(node, |n, ctx| n.on_timer(ctx, tag));
     }
@@ -225,8 +214,9 @@ impl<N: Node> Cluster<N> {
                 let slot = &mut self.slots[id.index()];
                 if slot.up {
                     slot.up = false;
-                    slot.incarnation += 1;
                     slot.node.on_crash();
+                    self.world
+                        .retain(|event| !matches!(event, Event::Timer { node, .. } if *node == id));
                 }
             }
             Fault::Restart(id) => {
@@ -286,19 +276,9 @@ impl<N: Node> Cluster<N> {
 
     fn set_timer(&mut self, node: NodeId, delay: u64, tag: u64) {
         let now = self.now();
-        let slot = &self.slots[node.index()];
-        let Some(at) = slot.clock.due(now, delay) else {
-            return;
-        };
-        let incarnation = slot.incarnation;
-        self.queue(
-            at,
-            Event::Timer {
-                node,
-                tag,
-                incarnation,
-            },
-        );
+        if let Some(at) = self.slots[node.index()].clock.due(now, delay) {
+            self.queue(at, Event::Timer { node, tag });
+        }
     }
 
     fn queue(&mut self, at: Clock, event: Event<N::Msg>) {

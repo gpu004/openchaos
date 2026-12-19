@@ -116,6 +116,12 @@ impl<T> Scheduler<T> {
         self.heap.peek().map(|Reverse(e)| e.key())
     }
 
+    /// Drops every queued event whose payload `keep` rejects.
+    pub(crate) fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        self.heap
+            .retain(|Reverse(Entry(event))| keep(&event.payload));
+    }
+
     pub(crate) fn pop(&mut self) -> Option<TimedEvent<T>> {
         let Reverse(Entry(event)) = self.heap.pop()?;
         self.now = event.at;

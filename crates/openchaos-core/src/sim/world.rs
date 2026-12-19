@@ -85,6 +85,10 @@ impl<T> SimWorld<T> {
         self.scheduler.schedule_after(delay, payload)
     }
 
+    pub(crate) fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        self.scheduler.retain(keep);
+    }
+
     /// Delivers the earliest event and advances the clock to its time.
     pub fn step(&mut self) -> Option<TimedEvent<T>> {
         let event = self.scheduler.pop()?;
