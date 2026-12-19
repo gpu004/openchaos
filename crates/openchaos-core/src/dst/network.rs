@@ -85,6 +85,10 @@ impl Network {
         self.cut_off = None;
     }
 
+    pub(crate) fn is_partitioned(&self) -> bool {
+        self.cut_off.is_some()
+    }
+
     pub(crate) fn separates(&self, a: NodeId, b: NodeId) -> bool {
         self.cut_off
             .as_ref()

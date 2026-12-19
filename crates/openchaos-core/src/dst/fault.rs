@@ -3,7 +3,8 @@
 use super::node::NodeId;
 use core::fmt;
 
-/// A scheduled fault. Crashing a down node or restarting an up node does nothing.
+/// A scheduled fault. Crashing a down node, restarting an up node, or healing a whole
+/// network does nothing and leaves no [`crate::TraceEntry`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fault {
     /// Cuts the listed nodes off from all other nodes, replacing any active partition.

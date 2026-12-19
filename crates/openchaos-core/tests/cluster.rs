@@ -1,6 +1,8 @@
 //! Regression tests for what [`Cluster`] promises at its edges.
 
-use openchaos_core::{Clock, ClockConfig, Cluster, Ctx, Fault, Node, NodeId, Seed, SimConfig};
+use openchaos_core::{
+    Clock, ClockConfig, Cluster, Ctx, Fault, Node, NodeId, Seed, SimConfig, TraceEntry,
+};
 
 const MAX_STEPS: u64 = 10;
 
@@ -119,4 +121,29 @@ fn crash_discards_timers_without_spending_time_or_steps() {
     assert_eq!((cluster.now(), summary.delivered), (Clock::new(5), 3));
     assert_eq!(cluster.node(a).advanced, None);
     assert_eq!(cluster.node(NodeId::new(1)).advanced, Some(5));
+}
+
+#[test]
+fn faults_that_change_nothing_are_not_traced() {
+    let a = NodeId::new(0);
+    let mut cluster = one_node(1, ClockConfig::default(), 0);
+    let crash = Fault::Crash(a);
+    let restart = Fault::Restart(a);
+    let schedule = [&restart, &Fault::Heal, &crash, &crash, &restart, &restart];
+    for (at, &fault) in (1..).zip(&schedule) {
+        cluster
+            .schedule_fault(Clock::new(at), fault.clone())
+            .unwrap();
+    }
+    assert!(cluster.run(MAX_STEPS).drained);
+    let traced: Vec<&Fault> = cluster
+        .trace()
+        .entries()
+        .iter()
+        .filter_map(|entry| match entry {
+            TraceEntry::Fault { fault, .. } => Some(fault),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(traced, [&crash, &restart]);
 }

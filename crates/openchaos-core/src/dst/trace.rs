@@ -69,7 +69,7 @@ pub enum TraceEntry {
         /// Tag passed to [`crate::Ctx::set_timer`].
         tag: u64,
     },
-    /// A scheduled fault took effect.
+    /// A scheduled fault took effect. Faults that do nothing are not recorded.
     Fault {
         /// Global time.
         at: Clock,

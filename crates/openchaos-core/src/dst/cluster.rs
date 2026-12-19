@@ -203,6 +203,9 @@ impl<N: Node> Cluster<N> {
     }
 
     fn apply(&mut self, at: Clock, fault: Fault) {
+        if !self.has_effect(&fault) {
+            return;
+        }
         self.trace.push(TraceEntry::Fault {
             at,
             fault: fault.clone(),
@@ -212,19 +215,24 @@ impl<N: Node> Cluster<N> {
             Fault::Heal => self.network.heal(),
             Fault::Crash(id) => {
                 let slot = &mut self.slots[id.index()];
-                if slot.up {
-                    slot.up = false;
-                    slot.node.on_crash();
-                    self.world
-                        .retain(|event| !matches!(event, Event::Timer { node, .. } if *node == id));
-                }
+                slot.up = false;
+                slot.node.on_crash();
+                self.world
+                    .retain(|event| !matches!(event, Event::Timer { node, .. } if *node == id));
             }
             Fault::Restart(id) => {
-                if !self.is_up(id) {
-                    self.slots[id.index()].up = true;
-                    self.invoke(id, N::on_restart);
-                }
+                self.slots[id.index()].up = true;
+                self.invoke(id, N::on_restart);
             }
+        }
+    }
+
+    fn has_effect(&self, fault: &Fault) -> bool {
+        match fault {
+            Fault::Partition(_) => true,
+            Fault::Heal => self.network.is_partitioned(),
+            Fault::Crash(id) => self.is_up(*id),
+            Fault::Restart(id) => !self.is_up(*id),
         }
     }
 
