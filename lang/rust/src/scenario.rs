@@ -1,10 +1,12 @@
 //! A whole simulated run as one value: Hegel draws it, shrinks it, and prints it on failure.
 
 use core::fmt;
+use std::any::Any;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use hegel::generators::PrintableGenerator;
-use hegel::TestCase;
-use openchaos_core::{Clock, Cluster, Fault, Node, NodeId, ScheduleError, Seed, SimConfig};
+use hegel::{currently_in_test_context, TestCase};
+use openchaos_core::{Clock, Cluster, Fault, Node, NodeId, ScheduleError, Seed, SimConfig, Trace};
 
 use crate::bind::{draw_faults, draw_seed, draw_sim_config, draw_workload};
 
@@ -152,8 +154,9 @@ impl<T: Clone> Scenario<T> {
     ///
     /// # Panics
     ///
-    /// With the scenario, trace hash, and trace when `property` returns an error, or when the
-    /// run ended before every node was restarted, which leaves `property` uncalled.
+    /// With the scenario, trace hash, and trace when `property` returns an error, when it or a
+    /// node handler panics, or when the run ended before every node was restarted, which leaves
+    /// `property` uncalled. The trace is empty if [`Node::on_start`] panicked as the cluster started.
     /// Hegel shrinks the scenario that reaches the panic.
     #[expect(
         clippy::panic,
@@ -168,15 +171,43 @@ impl<T: Clone> Scenario<T> {
         N::Msg: From<T>,
         T: core::fmt::Debug,
     {
-        let (cluster, settled) = self.replay(nodes);
+        let mut cluster = None;
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            let cluster = cluster.insert(Cluster::new(self.seed, self.config.clone(), nodes));
+            self.run(cluster).map(|settled| property(cluster, settled))
+        }));
         let report = || {
-            let trace = cluster.trace();
+            let unstarted = Trace::default();
+            let trace = cluster.as_ref().map_or(&unstarted, Cluster::trace);
             format!("{self:?}\ntrace hash {:#018x}\n{trace}", trace.hash())
         };
-        match settled.map(|settled| property(&cluster, settled)) {
-            Ok(Ok(())) => {}
-            Ok(Err(why)) => panic!("property failed: {why}\n{}", report()),
-            Err(unsettled) => panic!("{unsettled}\n{}", report()),
+        match outcome {
+            Ok(Ok(Ok(()))) => {}
+            Ok(Ok(Err(why))) => panic!("property failed: {why}\n{}", report()),
+            Ok(Err(unsettled)) => panic!("{unsettled}\n{}", report()),
+            Err(payload) => match panic_message(&*payload) {
+                Some(message) => panic_again(format!("{message}\n{}", report())),
+                None => resume_unwind(payload),
+            },
         }
     }
+}
+
+/// The text of a panic. `None` for any other payload, such as those Hegel unwinds with to end a
+/// test case, which have to reach it unchanged.
+fn panic_message(payload: &(dyn Any + Send)) -> Option<String> {
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned());
+    text.or_else(|| payload.downcast_ref::<String>().cloned())
+}
+
+/// Replaces the text of a caught panic. In a Hegel test the original source line is kept, since
+/// Hegel reports it and shrinks by it. Elsewhere only a new panic gets `text` printed.
+#[expect(clippy::panic, reason = "the caller already caught a panic")]
+fn panic_again(text: String) -> ! {
+    if currently_in_test_context() {
+        resume_unwind(Box::new(text))
+    }
+    panic!("{text}")
 }

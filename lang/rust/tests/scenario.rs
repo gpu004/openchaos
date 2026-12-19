@@ -1,5 +1,7 @@
 //! What [`Scenario::check`] accepts, rejects and reports.
 
+use hegel::generators as gs;
+use hegel::TestCase;
 use openchaos::{Clock, Cluster, Ctx, Fault, Node, NodeId, Scenario, Seed, Settled, SimConfig};
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -24,14 +26,18 @@ impl Node for Heartbeat {
     }
 }
 
-/// Panics on requests of 10 and above.
+/// Panics on requests of 10 and above, and at start unless `starts` is set.
 #[derive(Debug)]
-struct Fragile;
+struct Fragile {
+    starts: bool,
+}
 
 impl Node for Fragile {
     type Msg = u8;
 
-    fn on_start(&mut self, _ctx: &mut Ctx<'_, u8>) {}
+    fn on_start(&mut self, _ctx: &mut Ctx<'_, u8>) {
+        assert!(self.starts, "cannot start");
+    }
 
     fn on_message(&mut self, _ctx: &mut Ctx<'_, u8>, _from: NodeId, _msg: u8) {}
 
@@ -57,7 +63,7 @@ fn heartbeats() -> Vec<Heartbeat> {
 }
 
 fn fragile() -> Vec<Fragile> {
-    (0..NODES).map(|_| Fragile).collect()
+    (0..NODES).map(|_| Fragile { starts: true }).collect()
 }
 
 /// The text `run` panics with, or an empty string if it returns.
@@ -103,4 +109,38 @@ fn check_reports_a_scenario_made_for_more_nodes() {
     scenario.faults = vec![(Clock::new(1), Fault::Crash(NodeId::new(3)))];
     let text = panic_text(|| scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(())));
     assert!(text.contains("no node 3"), "{text}");
+}
+
+/// Hegel keys shrinking on the panic's source line, so the shrunk request is the smallest one
+/// that the handler rejects.
+#[hegel::test]
+#[should_panic(expected = "request 10 is too big\nScenario { seed: Seed(0)")]
+fn handler_panics_shrink_and_carry_the_scenario(tc: TestCase) {
+    let scenario = Scenario::draw(&tc, NODES, gs::integers::<u8>(), 1_000);
+    scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(()));
+}
+
+#[test]
+fn handler_and_property_panics_carry_the_trace() {
+    let mut scenario = crash_at_199(100);
+    let crash_only = "t=199 crash 0\n";
+    let text = panic_text(|| {
+        scenario.check(fragile(), |_: &Cluster<Fragile>, _| panic!("bad state"));
+    });
+    assert!(text.contains("bad state\nScenario {"), "{text}");
+    assert!(text.contains(crash_only), "{text}");
+
+    scenario.workload = vec![openchaos::Request {
+        at: Clock::new(3),
+        to: NodeId::new(1),
+        op: 200,
+    }];
+    let text = panic_text(|| scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(())));
+    assert!(text.contains("request 200 is too big\nScenario {"), "{text}");
+    assert!(text.contains("\ntrace hash 0x"), "{text}");
+    assert!(text.ends_with("t=3 request ->1 #0\n"), "{text}");
+
+    let nodes = vec![Fragile { starts: false }];
+    let text = panic_text(|| scenario.check(nodes, |_: &Cluster<Fragile>, _| Ok(())));
+    assert!(text.contains("cannot start\nScenario {"), "{text}");
 }
