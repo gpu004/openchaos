@@ -1,10 +1,11 @@
 //! What [`Scenario::check`] accepts, rejects and reports.
 
+use core::any::Any;
+use core::panic::AssertUnwindSafe;
 use hegel::generators as gs;
 use hegel::TestCase;
 use openchaos::{Clock, Cluster, Ctx, Fault, Node, NodeId, Scenario, Seed, Settled, SimConfig};
-use std::any::Any;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::catch_unwind;
 
 const NODES: u32 = 3;
 
@@ -130,7 +131,10 @@ fn handler_and_property_panics_carry_the_trace() {
         op: 200,
     }];
     let text = panic_text(|| scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(())));
-    assert!(text.contains("request 200 is too big\nScenario {"), "{text}");
+    assert!(
+        text.contains("request 200 is too big\nScenario {"),
+        "{text}"
+    );
     assert!(text.contains("\ntrace hash 0x"), "{text}");
     assert!(text.ends_with("t=3 request ->1 #0\n"), "{text}");
 

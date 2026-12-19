@@ -65,7 +65,8 @@ impl Node for Recorder {
         match self.armed.remove(&tag) {
             None => self.violations.push(format!("timer {tag} fired twice")),
             Some((boot, _)) if boot != self.crashes => {
-                self.violations.push(format!("timer {tag} outlived a crash"));
+                self.violations
+                    .push(format!("timer {tag} outlived a crash"));
             }
             Some((_, target)) => {
                 if ctx.now() < target || ctx.now() > target.after(1) {
@@ -106,7 +107,10 @@ fn latency_of(config: &SimConfig, link: (NodeId, NodeId)) -> Latency {
 
 fn arrive(sent: &mut Sent, at: Clock, config: &SimConfig, why: &str) {
     sent.arrivals += 1;
-    assert!(!sent.cut && !sent.lost, "{why}: arrived after a drop at send");
+    assert!(
+        !sent.cut && !sent.lost,
+        "{why}: arrived after a drop at send"
+    );
     let took = at.ticks() - sent.at.ticks();
     let latency = latency_of(config, sent.link);
     assert!(took >= latency.min, "{why}: faster than min latency");
@@ -122,7 +126,8 @@ fn check_against_model(cluster: &Cluster<Recorder>, config: &SimConfig) -> Resul
     let mut sent = BTreeMap::new();
     let mut newest = BTreeMap::new();
     let cut = |side: &Option<BTreeSet<NodeId>>, a: &NodeId, b: &NodeId| {
-        side.as_ref().is_some_and(|s| s.contains(a) != s.contains(b))
+        side.as_ref()
+            .is_some_and(|s| s.contains(a) != s.contains(b))
     };
     for entry in cluster.trace().entries() {
         let why = entry.to_string();
@@ -341,7 +346,10 @@ fn configured_faults_actually_happen() {
     let mut inversions = 0;
     let nodes = (0..40).map(|_| Recorder::default()).collect();
     let mut cluster = Cluster::new(Seed::new(1), config, nodes);
-    let readings: Vec<u64> = cluster.ids().map(|id| cluster.local_clock(id).ticks()).collect();
+    let readings: Vec<u64> = cluster
+        .ids()
+        .map(|id| cluster.local_clock(id).ticks())
+        .collect();
     assert!(readings.contains(&0) && readings.iter().any(|r| *r > 50));
     assert!(cluster.run(MAX_STEPS).drained);
     let mut sent_at = BTreeMap::new();
@@ -353,9 +361,9 @@ fn configured_faults_actually_happen() {
                 sent_at.insert(*msg, *at);
             }
             TraceEntry::Deliver { at, from, to, msg } => {
-                let last = newest.entry((*from, *to)).or_insert(*msg);
-                inversions += u32::from(*msg < *last);
-                *last = (*last).max(*msg);
+                let highest = newest.entry((*from, *to)).or_insert(*msg);
+                inversions += u32::from(*msg < *highest);
+                *highest = (*highest).max(*msg);
                 let took = at.ticks() - sent_at[msg].ticks();
                 delivered.entry(*msg).or_default().push(took);
             }

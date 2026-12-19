@@ -1,8 +1,9 @@
 //! A whole simulated run as one value: Hegel draws it, shrinks it, and prints it on failure.
 
+use core::any::Any;
 use core::fmt;
-use std::any::Any;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use core::panic::AssertUnwindSafe;
+use std::panic::{catch_unwind, resume_unwind};
 
 use hegel::generators::PrintableGenerator;
 use hegel::{currently_in_test_context, TestCase};
@@ -171,7 +172,7 @@ impl<T: Clone> Scenario<T> {
     ) where
         N: Node,
         N::Msg: From<T>,
-        T: core::fmt::Debug,
+        T: fmt::Debug,
     {
         let mut cluster = None;
         let outcome = catch_unwind(AssertUnwindSafe(|| {

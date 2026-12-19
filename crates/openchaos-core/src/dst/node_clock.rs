@@ -140,10 +140,10 @@ mod tests {
             for skew in [-i128::from(u64::MAX), -7, 0, 7, i128::from(u64::MAX)] {
                 let c = NodeClock { skew, rate_ppm };
                 for target in samples.map(Clock::new) {
-                    for now in samples.map(Clock::new) {
-                        let reached = c.local(c.global_at(target, now)) >= target;
-                        assert_eq!(reached, c.local(Clock::new(u64::MAX)) >= target);
-                    }
+                    let reachable = c.local(Clock::new(u64::MAX)) >= target;
+                    let reached = |now| c.local(c.global_at(target, Clock::new(now))) >= target;
+                    let agrees = samples.into_iter().all(|now| reached(now) == reachable);
+                    assert!(agrees, "skew {skew}, rate {rate_ppm}, {target}");
                 }
             }
         }
@@ -204,6 +204,9 @@ mod tests {
     fn vectors_match_the_verified_model() {
         let golden = include_str!("../../testdata/node_clock_vectors.tsv");
         let actual = vectors();
-        assert!(actual == golden, "node_clock_vectors.tsv should be:\n{actual}<end>");
+        assert!(
+            actual == golden,
+            "node_clock_vectors.tsv should be:\n{actual}<end>"
+        );
     }
 }
