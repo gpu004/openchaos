@@ -2,5 +2,4 @@
 set -eu
 
 cargo fmt --all -- --check
-sh scripts/lint-arch.sh
-if command -v typos >/dev/null 2>&1; then typos; fi
+sh scripts/check.sh repo

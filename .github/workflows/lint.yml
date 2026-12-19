@@ -43,16 +43,11 @@ jobs:
         with:
           key: ${{ matrix.toolchain }}
       - run: sudo apt-get update && sudo apt-get install -y valgrind
-      - if: matrix.toolchain == 'stable'
-        run: cargo fmt --all -- --check
-      - if: matrix.toolchain != '1.86'
-        run: cargo clippy --workspace --all-targets --all-features
-      - run: cargo test --workspace --all-targets
-      - run: |
-          cargo build -p openchaos-bench --example sim_events
-          cargo test -p openchaos-bench --test determinism -- --ignored
-      - if: matrix.toolchain == 'stable'
-        run: cargo doc --workspace --no-deps
+      - if: github.event_name == 'schedule'
+        run: cargo update
+        env:
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+      - run: sh scripts/check.sh rust
 
   repo:
     name: repo hygiene
@@ -63,12 +58,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - run: sh scripts/lint-arch.sh
-      - run: uvx taplo fmt --check
-      - run: uvx --from shellcheck-py shellcheck scripts/*.sh .githooks/*
-      - run: uvx --from actionlint-py actionlint
-      - run: uvx zizmor --pedantic .github/workflows
+      - run: sh scripts/check.sh repo
         env:
           GH_TOKEN: ${{ github.token }}
