@@ -27,6 +27,7 @@ PRIVATE_ITEM = re.compile(
 )
 CORE_TYPE = re.compile(r"\bpub(?:\(crate\))? (?:struct|enum|union|trait|type) (\w+)")
 TYPE_DEFINITION = re.compile(r"\b(?:struct|enum|union|trait|type)\s+(\w+)")
+TYPOGRAPHY = re.compile("[\u2014\u201c\u201d]")
 PINNED_ACTION = re.compile(r"\S+@[0-9a-f]{40} # v\d+\.\d+\.\d+")
 
 violations = []
@@ -199,7 +200,20 @@ def check_workflows():
                 )
 
 
+def check_typography():
+    for path in files("*.md", "*.rs", "*.toml"):
+        for number, line in enumerate(read(path).splitlines(), 1):
+            if TYPOGRAPHY.search(line):
+                report(
+                    path,
+                    number,
+                    "Em dash or curly double quote.",
+                    "Use a period, a comma or a straight quote.",
+                )
+
+
 check_sources(check_manifests())
 check_workflows()
+check_typography()
 if violations:
     sys.exit(f"\nlint-arch: {len(violations)} violation(s)")
