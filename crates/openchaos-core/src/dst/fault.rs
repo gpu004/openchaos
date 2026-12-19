@@ -1,6 +1,7 @@
 //! Faults a test can inject into a [`crate::Cluster`] at a chosen time.
 
 use super::node::NodeId;
+use alloc::vec::Vec;
 use core::fmt;
 
 /// A scheduled fault. Crashing a down node or restarting an up node does nothing.

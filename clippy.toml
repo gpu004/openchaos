@@ -4,6 +4,7 @@ allow-panic-in-tests = true
 allow-dbg-in-tests = false
 allow-print-in-tests = false
 msrv = "1.86"
+excessive-nesting-threshold = 5
 
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "iteration order is randomized per process; use BTreeMap so sims stay seed-deterministic" },
@@ -13,6 +14,22 @@ disallowed-types = [
   { path = "std::time::SystemTime", reason = "wall time breaks determinism; use the logical sim Clock" },
   { path = "std::sync::Mutex", reason = "the sim is single-threaded and deterministic; shared mutable state hides ordering bugs" },
   { path = "std::sync::RwLock", reason = "the sim is single-threaded and deterministic; shared mutable state hides ordering bugs" },
+  { path = "std::hash::DefaultHasher", reason = "its algorithm may change between Rust releases; hash with Trace::hash or derive a Seed" },
+  { path = "std::sync::Condvar", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "std::sync::LazyLock", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "std::sync::OnceLock", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicBool", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicI8", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicI16", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicI32", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicI64", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicIsize", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicPtr", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicU8", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicU16", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicU32", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicU64", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
+  { path = "core::sync::atomic::AtomicUsize", reason = "process-wide shared state survives between runs and depends on thread timing; keep state in the node or the Cluster" },
 ]
 
 disallowed-methods = [
@@ -22,4 +39,18 @@ disallowed-methods = [
   { path = "std::thread::spawn", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
   { path = "std::env::var", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
   { path = "std::env::var_os", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::thread::scope", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::thread::park_timeout", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::thread::available_parallelism", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::thread::Builder::spawn", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::sync::mpsc::channel", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::sync::mpsc::sync_channel", reason = "OS scheduling breaks determinism; model concurrency as SimWorld events" },
+  { path = "std::env::vars", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::env::args", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::env::current_dir", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::process::id", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::fs::Metadata::modified", reason = "ambient environment makes runs irreproducible; thread config through Seed or explicit arguments" },
+  { path = "std::net::TcpStream::connect", reason = "real networks break determinism; send through Ctx and let the sim network deliver" },
+  { path = "const_ptr::addr", reason = "pointer addresses change between runs; compare ids or values" },
+  { path = "mut_ptr::addr", reason = "pointer addresses change between runs; compare ids or values" },
 ]

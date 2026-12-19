@@ -2,6 +2,7 @@ use super::clock::Clock;
 use super::rng::SimRng;
 use super::scheduler::{EventId, InPast, Scheduler, TimedEvent};
 use super::seed::Seed;
+use alloc::vec::Vec;
 
 /// Handles a delivered payload. Runs outside the queue and may schedule more events.
 pub trait EventHandler<T> {
@@ -110,6 +111,7 @@ impl<T> SimWorld<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     #[test]
     fn handler_can_reschedule() {

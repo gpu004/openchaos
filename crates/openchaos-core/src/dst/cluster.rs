@@ -6,6 +6,7 @@ use super::node::{Ctx, Effect, Node, NodeId};
 use super::node_clock::{ClockConfig, NodeClock};
 use super::trace::{DropReason, Trace, TraceEntry};
 use crate::sim::{Clock, EventId, InPast, RunSummary, Seed, SimWorld};
+use alloc::vec::Vec;
 
 /// Every fault parameter of a run, in one value a property test can generate.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

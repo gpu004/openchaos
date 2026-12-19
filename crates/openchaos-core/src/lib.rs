@@ -1,4 +1,7 @@
-#![forbid(unsafe_code)]
+#![no_std]
+#![forbid(unsafe_code, clippy::disallowed_methods, clippy::disallowed_types)]
+
+extern crate alloc;
 
 mod dst;
 mod sim;

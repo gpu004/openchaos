@@ -50,12 +50,6 @@ impl Metrics {
     }
 }
 
-/// Extract the benchmark regions from a callgrind profile written with
-/// `--combine-dumps=yes`.
-///
-/// Each part dumped by [`crate::bench()`] becomes one `(name, metrics)` entry,
-/// in file order. Parts with any other trigger, such as program termination,
-/// are skipped.
 pub(crate) fn parse_profile(text: &str) -> Result<Vec<(String, Metrics)>> {
     let mut regions = Vec::new();
     let mut name: Option<&str> = None;
