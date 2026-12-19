@@ -5,7 +5,7 @@
 
 use hegel::generators as gs;
 use hegel::{Generator, TestCase};
-use openchaos::{Cluster, Ctx, Node, NodeId, Scenario};
+use openchaos::{Cluster, Ctx, Node, NodeId, Scenario, Settled};
 use std::collections::BTreeMap;
 
 const NODES: u32 = 3;
@@ -272,7 +272,10 @@ fn draw_scenario(tc: &TestCase) -> Scenario<Put> {
     Scenario::draw(tc, NODES, put.print_as_debug(), MAX_STEPS)
 }
 
-fn no_acked_write_lost(cluster: &Cluster<Replica>) -> Result<(), String> {
+fn no_acked_write_lost(cluster: &Cluster<Replica>, settled: Settled) -> Result<(), String> {
+    if settled == Settled::Running {
+        return Err("replication never finished".to_owned());
+    }
     let mut nodes = cluster.ids().map(|id| cluster.node(id));
     let Some(Replica::Leader(leader)) = nodes.next() else {
         return Err("node 0 is not the leader".to_owned());
@@ -307,11 +310,9 @@ fn early_acks_lose_writes(tc: TestCase) {
 #[hegel::test]
 fn replay_reproduces_the_trace_hash(tc: TestCase) {
     let scenario = draw_scenario(&tc);
-    let first = scenario.replay(replicas(Ack::Replicated)).trace().hash();
-    let again = scenario
-        .clone()
-        .replay(replicas(Ack::Replicated))
-        .trace()
-        .hash();
-    assert_eq!(first, again);
+    let run = |scenario: &Scenario<Put>| {
+        let (cluster, settled) = scenario.replay(replicas(Ack::Replicated));
+        (cluster.trace().hash(), settled)
+    };
+    assert_eq!(run(&scenario), run(&scenario.clone()));
 }

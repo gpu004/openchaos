@@ -9,4 +9,4 @@ pub use openchaos_core::{
     MsgId, NetworkConfig, Node, NodeClock, NodeId, RunSummary, ScheduleError, Seed, SimConfig,
     SimRng, SimWorld, TimedEvent, Trace, TraceEntry, MAX_DRIFT_PPM,
 };
-pub use scenario::{Request, Scenario};
+pub use scenario::{Request, Scenario, Settled, Unsettled};

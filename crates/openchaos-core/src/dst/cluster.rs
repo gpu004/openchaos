@@ -51,6 +51,7 @@ pub struct Cluster<N: Node> {
     network: Network,
     trace: Trace,
     next_msg: u64,
+    pending_faults: usize,
 }
 
 impl<N: Node> Cluster<N> {
@@ -72,6 +73,7 @@ impl<N: Node> Cluster<N> {
             network: Network::new(config.network),
             trace: Trace::default(),
             next_msg: 0,
+            pending_faults: 0,
         };
         for id in cluster.ids() {
             cluster.invoke(id, N::on_start);
@@ -87,6 +89,7 @@ impl<N: Node> Cluster<N> {
     pub fn schedule_fault(&mut self, at: Clock, fault: Fault) -> Result<EventId, ScheduleError> {
         self.check_known(fault.nodes())?;
         let id = self.world.schedule_at(at, Event::Fault(fault))?;
+        self.pending_faults += 1;
         Ok(id)
     }
 
@@ -148,6 +151,12 @@ impl<N: Node> Cluster<N> {
     #[must_use]
     pub fn now(&self) -> Clock {
         self.world.clock()
+    }
+
+    /// Number of scheduled faults whose time hasn't come yet.
+    #[must_use]
+    pub fn pending_faults(&self) -> usize {
+        self.pending_faults
     }
 
     /// `id`'s local clock reading at the current global time.
@@ -217,6 +226,7 @@ impl<N: Node> Cluster<N> {
     }
 
     fn apply(&mut self, at: Clock, fault: Fault) {
+        self.pending_faults -= 1;
         if !self.has_effect(&fault) {
             return;
         }
