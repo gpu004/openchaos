@@ -41,7 +41,6 @@ impl NodeClock {
         saturate(scaled + self.skew)
     }
 
-    /// Earliest global time at or after `now` whose local reading is at least `target`.
     pub(crate) fn global_at(self, target: Clock, now: Clock) -> Clock {
         let needed = i128::from(target.ticks()) - self.skew;
         let global = if needed <= 0 || target == Clock::default() {
