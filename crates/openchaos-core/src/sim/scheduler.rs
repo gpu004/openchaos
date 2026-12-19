@@ -146,6 +146,17 @@ mod tests {
     }
 
     #[test]
+    fn every_event_gets_its_own_id() {
+        let mut s = Scheduler::new();
+        let ids = [
+            s.schedule_after(0, ()),
+            s.schedule(Clock::new(9), ()).unwrap(),
+            s.schedule_after(4, ()),
+        ];
+        assert_eq!(ids.map(EventId::get), [0, 1, 2]);
+    }
+
+    #[test]
     fn rejects_past_and_keeps_clock() {
         let mut s = Scheduler::new();
         s.schedule(Clock::new(10), ()).unwrap();
