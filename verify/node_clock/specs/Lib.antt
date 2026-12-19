@@ -1,0 +1,30 @@
+-- What `local` and `global_at` in node_clock.rs promise. Checked by ../check-math.sh.
+
+from Prim.Native.Nat use min, ℕ, ◌≤◌, ◌<◌, ◌-◌, ◌^◌
+from RattleIntegers.Integer use floor_div, pos, positive_part, ℤ, ◌*ℤ◌, ◌+ℤ◌
+from std.Path use ◌≡◌
+
+-- A reviewer can skip these.
+pub mod Lemmas
+
+abbrev pub ppm : ℕ
+ppm = 1000000
+
+-- The last tick that a `u64` holds.
+abbrev pub latest : ℕ
+latest = 18446744073709551615
+
+abbrev pub saturated : ℤ → ℕ
+saturated ticks = min (positive_part ticks) latest
+
+-- The node's clock at global time `g`.
+abbrev pub reading : (skew rate : ℤ) → (g : ℕ) → ℕ
+reading skew rate g = saturated (floor_div (pos g *ℤ rate) ppm +ℤ skew)
+
+-- What `global_at` promises. Its clauses leave one answer (Lemmas.earliest_unique), and `reaches` says when
+-- that answer reaches the target: whenever any global time does. It isn't true without that condition.
+pub record Earliest (skew rate : ℤ) (target now result : ℕ) : Type 0 where
+  pub waits : now ≤ result
+  pub least : (g : ℕ) → now ≤ g → target ≤ reading skew rate g → result ≤ g
+  pub reaches : target ≤ reading skew rate latest → target ≤ reading skew rate result
+  pub otherwise : reading skew rate latest < target → result ≡ latest

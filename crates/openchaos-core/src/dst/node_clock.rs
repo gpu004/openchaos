@@ -125,4 +125,92 @@ mod tests {
         assert_eq!(c.local(Clock::new(3)), Clock::new(0));
         assert_eq!(c.local(Clock::new(15)), Clock::new(5));
     }
+
+    /// `global_at` reaches its target exactly when some representable time does.
+    #[test]
+    fn global_at_reaches_the_target_iff_u64_max_does() {
+        let samples = [
+            0,
+            1,
+            2,
+            999_999,
+            1 << 44,
+            u64::MAX / 2,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for rate_ppm in [1, 2, 999_999, 1_000_000, 1_000_001, 1_999_999] {
+            for skew in [-i128::from(u64::MAX), -7, 0, 7, i128::from(u64::MAX)] {
+                let c = NodeClock { skew, rate_ppm };
+                for target in samples.map(Clock::new) {
+                    for now in samples.map(Clock::new) {
+                        let reached = c.local(c.global_at(target, now)) >= target;
+                        assert_eq!(reached, c.local(Clock::new(u64::MAX)) >= target);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Counterexample to `local(global_at(t, now)) >= t`: the answer saturates short of `t`.
+    #[test]
+    fn slow_clock_never_reaches_a_far_target() {
+        let c = clock(0, -999_999);
+        let target = Clock::new(18_446_744_073_710);
+        let g = c.global_at(target, Clock::new(0));
+        assert_eq!(g, Clock::new(u64::MAX));
+        assert_eq!(c.local(g), Clock::new(18_446_744_073_709));
+        assert_eq!(c.due(Clock::new(0), target.ticks()), None);
+    }
+
+    /// Alone, `global_at` would fire this timer at once: the local clock is stuck at `u64::MAX`.
+    #[test]
+    fn saturated_local_clock_is_never_due() {
+        let c = clock(0, 999_999);
+        let now = Clock::new(u64::MAX / 2 + 10_000_000_000_000);
+        let target = c.local(now).after(1_000);
+        assert_eq!(c.global_at(target, now), now);
+        assert_eq!(c.due(now, 1_000), None);
+        assert_eq!(c.due(now, 0), Some(now));
+    }
+
+    /// `skew rate global target now local(global) global_at(target, now)`, one case per line.
+    fn vectors() -> String {
+        let mut rng = SimRng::from_seed(crate::sim::Seed::new(0x000C_1A05));
+        let mut cases = Vec::new();
+        for rate_ppm in [1, 999_999, 1_000_000, 1_999_999] {
+            for skew in [-i128::from(u64::MAX), -1, 0, 1, i128::from(u64::MAX)] {
+                for [global, target, now] in [
+                    [0, 0, 0],
+                    [1, 1, 0],
+                    [1_000_001, u64::MAX, 7],
+                    [u64::MAX, 18_446_744_073_710, u64::MAX / 2],
+                    [u64::MAX / 2 + 1, 18_446_744_073_709, 0],
+                ] {
+                    cases.push((skew, rate_ppm, global, target, now));
+                }
+            }
+        }
+        for shift in 0..64 {
+            let skew = draw_signed(&mut rng, (u64::MAX >> 1) >> shift);
+            let rate_ppm = i128::from(rng.gen_range(1_999_999)) + 1;
+            let [global, target, now] = [0; 3].map(|_: u8| rng.next_u64() >> shift);
+            cases.push((skew, rate_ppm, global, target, now));
+        }
+        let line = |(skew, rate_ppm, global, target, now): (i128, i128, u64, u64, u64)| {
+            let c = NodeClock { skew, rate_ppm };
+            let local = c.local(Clock::new(global)).ticks();
+            let at = c.global_at(Clock::new(target), Clock::new(now)).ticks();
+            format!("{skew}\t{rate_ppm}\t{global}\t{target}\t{now}\t{local}\t{at}\n")
+        };
+        cases.into_iter().map(line).collect()
+    }
+
+    /// `verify/node_clock/check-math.sh` holds the verified model to the same file.
+    #[test]
+    fn vectors_match_the_verified_model() {
+        let golden = include_str!("../../testdata/node_clock_vectors.tsv");
+        let actual = vectors();
+        assert!(actual == golden, "node_clock_vectors.tsv should be:\n{actual}<end>");
+    }
 }
