@@ -1,5 +1,5 @@
 #![no_std]
-#![forbid(unsafe_code)]
+#![forbid(unsafe_code, clippy::disallowed_methods, clippy::disallowed_types)]
 
 extern crate alloc;
 
