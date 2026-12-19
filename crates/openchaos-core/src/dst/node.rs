@@ -106,7 +106,18 @@ impl<'a, M> Ctx<'a, M> {
     }
 
     /// Hands `msg` to the network after the handler returns.
+    ///
+    /// # Panics
+    ///
+    /// If the cluster has no node `to`.
+    #[track_caller]
     pub fn send(&mut self, to: NodeId, msg: M) {
+        assert!(
+            to.get() < self.nodes,
+            "node {} sent to unknown node {}",
+            self.id.get(),
+            to.get()
+        );
         self.effects.push(Effect::Send { to, msg });
     }
 

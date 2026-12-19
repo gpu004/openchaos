@@ -39,6 +39,21 @@ impl Node for OneTimer {
     fn on_restart(&mut self, _ctx: &mut Ctx<'_, ()>) {}
 }
 
+#[derive(Debug)]
+struct SendsTo(NodeId);
+
+impl Node for SendsTo {
+    type Msg = ();
+
+    fn on_start(&mut self, ctx: &mut Ctx<'_, ()>) {
+        ctx.send(self.0, ());
+    }
+
+    fn on_message(&mut self, _ctx: &mut Ctx<'_, ()>, _from: NodeId, _msg: ()) {}
+
+    fn on_timer(&mut self, _ctx: &mut Ctx<'_, ()>, _tag: u64) {}
+}
+
 fn one_node(seed: u64, clock: ClockConfig, delay: u64) -> Cluster<OneTimer> {
     let config = SimConfig {
         clock,
@@ -146,4 +161,29 @@ fn faults_that_change_nothing_are_not_traced() {
         })
         .collect();
     assert_eq!(traced, [&crash, &restart]);
+}
+
+#[test]
+fn unknown_nodes_are_rejected_when_scheduled() {
+    let (known, unknown) = (NodeId::new(0), NodeId::new(1));
+    let mut cluster = one_node(1, ClockConfig::default(), 0);
+    let at = Clock::new(1);
+    for fault in [
+        Fault::Crash(unknown),
+        Fault::Restart(unknown),
+        Fault::Partition(vec![known, unknown]),
+    ] {
+        assert!(cluster.schedule_fault(at, fault).is_err());
+    }
+    assert!(cluster.inject(at, unknown, ()).is_err());
+    let summary = cluster.run(MAX_STEPS);
+    assert_eq!((summary.delivered, summary.drained), (1, true));
+}
+
+#[test]
+#[should_panic(expected = "node 0 sent to unknown node 1")]
+fn sending_to_an_unknown_node_panics_in_the_sender() {
+    let nodes = vec![SendsTo(NodeId::new(1))];
+    let mut cluster = Cluster::new(Seed::new(1), SimConfig::default(), nodes);
+    while cluster.step() {}
 }

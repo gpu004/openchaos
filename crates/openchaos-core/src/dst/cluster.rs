@@ -1,11 +1,11 @@
 //! Drives a set of [`Node`]s over a [`SimWorld`] with network and clock faults.
 
-use super::fault::Fault;
+use super::fault::{Fault, ScheduleError};
 use super::network::{MsgId, Network, NetworkConfig};
 use super::node::{Ctx, Effect, Node, NodeId};
 use super::node_clock::{ClockConfig, NodeClock};
 use super::trace::{DropReason, Trace, TraceEntry};
-use crate::sim::{Clock, EventId, InPast, RunSummary, Seed, SimWorld};
+use crate::sim::{Clock, EventId, RunSummary, Seed, SimWorld};
 
 /// Every fault parameter of a run, in one value a property test can generate.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -83,9 +83,11 @@ impl<N: Node> Cluster<N> {
     ///
     /// # Errors
     ///
-    /// [`InPast`] if `at` is earlier than [`Cluster::now`].
-    pub fn schedule_fault(&mut self, at: Clock, fault: Fault) -> Result<EventId, InPast> {
-        self.world.schedule_at(at, Event::Fault(fault))
+    /// [`ScheduleError`] if `at` is earlier than [`Cluster::now`] or `fault` names an unknown node.
+    pub fn schedule_fault(&mut self, at: Clock, fault: Fault) -> Result<EventId, ScheduleError> {
+        self.check_known(fault.nodes())?;
+        let id = self.world.schedule_at(at, Event::Fault(fault))?;
+        Ok(id)
     }
 
     /// Queues a client request: [`Node::on_request`] runs on `to` at global time `at`.
@@ -94,8 +96,14 @@ impl<N: Node> Cluster<N> {
     ///
     /// # Errors
     ///
-    /// [`InPast`] if `at` is earlier than [`Cluster::now`].
-    pub fn inject(&mut self, at: Clock, to: NodeId, payload: N::Msg) -> Result<EventId, InPast> {
+    /// [`ScheduleError`] if `at` is earlier than [`Cluster::now`] or `to` is an unknown node.
+    pub fn inject(
+        &mut self,
+        at: Clock,
+        to: NodeId,
+        payload: N::Msg,
+    ) -> Result<EventId, ScheduleError> {
+        self.check_known(&[to])?;
         let msg = MsgId::new(self.next_msg);
         let id = self
             .world
@@ -169,6 +177,12 @@ impl<N: Node> Cluster<N> {
     #[must_use]
     pub fn trace(&self) -> &Trace {
         &self.trace
+    }
+
+    fn check_known(&self, ids: &[NodeId]) -> Result<(), ScheduleError> {
+        ids.iter()
+            .find(|id| id.index() >= self.slots.len())
+            .map_or(Ok(()), |&id| Err(ScheduleError::UnknownNode(id)))
     }
 
     fn deliver(&mut self, at: Clock, from: NodeId, to: NodeId, msg: MsgId, payload: N::Msg) {
