@@ -17,6 +17,8 @@ where
     }
 }
 
+/// How a run ended. A run that isn't `drained` stopped at its step limit.
+#[must_use = "a run can stop at its step limit with events still queued"]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunSummary {
     pub delivered: u64,

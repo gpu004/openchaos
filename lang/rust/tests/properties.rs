@@ -1,6 +1,6 @@
 use hegel::generators as gs;
 use hegel::TestCase;
-use openchaos::{draw_seed, draw_world, Clock, EventId, Seed, SimWorld};
+use openchaos::{draw_seed, draw_world, Clock, EventId, RunSummary, Seed, SimWorld};
 
 #[derive(Debug, Clone, Copy)]
 enum Op {
@@ -23,19 +23,23 @@ fn draw_ops(tc: &TestCase) -> Vec<Op> {
         .collect()
 }
 
-fn run_random_model(seed: Seed, initial: &[u64], max_steps: u64) -> Vec<(Clock, EventId)> {
+fn run_random_model(
+    seed: Seed,
+    initial: &[u64],
+    max_steps: u64,
+) -> (RunSummary, Vec<(Clock, EventId)>) {
     let mut world = SimWorld::new(seed);
     for &delay in initial {
         world.schedule_in(delay, 3u32);
     }
-    world.run(max_steps, &mut |w: &mut SimWorld<u32>, fanout: u32| {
+    let summary = world.run(max_steps, &mut |w: &mut SimWorld<u32>, fanout: u32| {
         for _ in 0..w.rng().gen_range(u64::from(fanout)) {
             let delay = w.rng().gen_range(10);
             let child = fanout - 1;
             w.schedule_in(delay, child);
         }
     });
-    world.trace().to_vec()
+    (summary, world.trace().to_vec())
 }
 
 #[hegel::test]
