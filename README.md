@@ -19,18 +19,23 @@ cargo test --workspace
 
 A `Scenario` holds a seed, a `SimConfig`, timed faults and client requests.
 `check` runs it on your nodes, heals the network, restarts every node, runs
-until no events remain, then calls your property. On failure it panics with
-the shrunk scenario, the trace hash and the trace.
+until no events remain or `max_steps` is reached, then calls your property. The
+property gets `Settled::Drained` or `Settled::Running` to tell those apart. If
+`max_steps` runs out before every node is restarted, `check` fails. On any
+failure, including a panic in a node, it panics with the shrunk scenario, the
+trace hash and the trace.
 
 ```rust
 use hegel::{generators as gs, TestCase};
-use openchaos::{Cluster, Scenario};
+use openchaos::{Cluster, Scenario, Settled};
 
 #[hegel::test]
 fn no_acked_write_is_lost(tc: TestCase) {
     let scenario = Scenario::draw(&tc, 3, gs::integers::<u8>(), 50_000);
-    scenario.check(my_nodes(), |cluster: &Cluster<MyNode>| {
-        if lost_writes(cluster).is_empty() {
+    scenario.check(my_nodes(), |cluster: &Cluster<MyNode>, settled| {
+        if settled == Settled::Running {
+            Err("still replicating after 50000 steps".to_owned())
+        } else if lost_writes(cluster).is_empty() {
             Ok(())
         } else {
             Err("acknowledged write lost".to_owned())
@@ -41,7 +46,7 @@ fn no_acked_write_is_lost(tc: TestCase) {
 
 `replay` converts each request op into the node's message type with `From`
 and delivers it to `Node::on_request`. `scenario.replay(nodes)` returns the same
-cluster, with the same `trace().hash()`, every time.
+cluster, with the same `trace().hash()`, every time, and how the run ended.
 
 [`lang/rust/tests/replicated_kv.rs`](lang/rust/tests/replicated_kv.rs) is a
 3-node replicated KV store. Its leader acknowledges writes either after a
@@ -54,7 +59,7 @@ Scenario { seed: Seed(0), config: SimConfig { .. }, faults: [(Clock(1), Crash(No
            workload: [Request { at: Clock(0), to: NodeId(0), op: Put { key: 0, value: 0 } }], .. }
 t=0 request ->0 #0
 t=1 crash 0
-t=2 heal
+t=2 restart 0
 ...
 ```
 
@@ -77,12 +82,14 @@ t=2 heal
   drop and duplicate rates, reordering, and per-node clock skew and drift.
   Partitions, crashes and restarts are `Fault` values scheduled at a global
   time. A crash discards the node's pending timers and calls `on_crash`, where
-  the node resets whatever state it treats as volatile.
+  the node resets whatever state it treats as volatile. A fault that names an
+  unknown node is rejected when it is scheduled.
 - `Cluster::inject` queues a client request for `Node::on_request`. Clients
   are outside the network, so partitions and loss do not affect requests, but
   a request to a down node is dropped.
 - `Cluster::trace()` records every send, delivery, request, drop, timer and
-  fault, and `Display` prints one entry per line.
+  fault that changed something, and `Display` prints one entry per line. It
+  leaves out message payloads.
   The same seed, config, nodes and faults give the same `Trace::encode()`
   bytes and the same `Trace::hash()`.
 

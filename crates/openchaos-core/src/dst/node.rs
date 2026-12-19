@@ -25,6 +25,21 @@ impl NodeId {
 }
 
 /// A user state machine. The cluster calls these handlers outside the event queue.
+///
+/// ```mermaid
+/// stateDiagram-v2
+///     [*] --> Up: on_start
+///     Up --> Down: crash, pending timers are discarded, on_crash
+///     Down --> Up: restart, on_restart
+///     Up --> Up: message over a whole link, on_message
+///     Up --> Up: message over a cut link, dropped
+///     Up --> Up: request, on_request
+///     Up --> Up: timer due, on_timer
+///     Down --> Down: message or request, dropped
+/// ```
+///
+/// Messages already in flight survive a crash of either end. They are dropped only if the
+/// receiver is still down when they arrive.
 pub trait Node {
     /// Message type exchanged between nodes. Cloned when the network duplicates a message.
     type Msg: Clone;

@@ -156,7 +156,8 @@ impl<T: Clone> Scenario<T> {
     ///
     /// With the scenario, trace hash, and trace when `property` returns an error, when it or a
     /// node handler panics, or when the run ended before every node was restarted, which leaves
-    /// `property` uncalled. The trace is empty if [`Node::on_start`] panicked as the cluster started.
+    /// `property` uncalled. The trace is empty if [`Node::on_start`] panicked while the cluster
+    /// was being built.
     /// Hegel shrinks the scenario that reaches the panic.
     #[expect(
         clippy::panic,

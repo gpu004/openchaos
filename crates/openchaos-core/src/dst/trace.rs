@@ -79,6 +79,7 @@ pub enum TraceEntry {
 }
 
 /// Same seed, config, nodes, and faults produce byte-identical [`Trace::encode`] output.
+/// Payloads are left out, so nodes that send different contents can still have equal traces.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Trace {
     entries: Vec<TraceEntry>,
