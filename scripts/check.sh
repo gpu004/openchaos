@@ -17,8 +17,24 @@ rust() {
   fi
 }
 
+commit_subjects() {
+  commits="$(git rev-list "${COMMIT_RANGE:-origin/main..HEAD}")"
+  message="$(mktemp)"
+  rejected=0
+  for commit in $commits; do
+    git log -1 --format=%B "$commit" >"$message"
+    sh .githooks/commit-msg "$message" || {
+      echo "  in commit $commit" >&2
+      rejected=1
+    }
+  done
+  rm -f "$message"
+  return "$rejected"
+}
+
 repo() {
   sh scripts/lint-arch.sh
+  commit_subjects
   uvx typos@1.53.0
   uvx taplo@0.9.3 fmt --check
   uvx --from shellcheck-py==0.12.0.1 shellcheck scripts/*.sh .githooks/*
