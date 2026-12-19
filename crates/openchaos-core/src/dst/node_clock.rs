@@ -11,6 +11,8 @@ pub const MAX_DRIFT_PPM: u32 = 999_999;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClockConfig {
     /// Each node's offset is drawn uniformly from `-max_skew..=max_skew` ticks.
+    /// A clock that starts `n` ticks behind reads 0 until `n` ticks have passed,
+    /// and timers set on it wait that long as well.
     pub max_skew: u64,
     /// Each node's rate error is drawn uniformly from `-max_drift_ppm..=max_drift_ppm`
     /// parts per million, capped at [`MAX_DRIFT_PPM`].
@@ -41,6 +43,12 @@ impl NodeClock {
         saturate(scaled + self.skew)
     }
 
+    pub(crate) fn due(self, now: Clock, delay: u64) -> Option<Clock> {
+        let target = Clock::new(self.local(now).ticks().checked_add(delay)?);
+        let at = self.global_at(target, now);
+        (self.local(at) >= target).then_some(at)
+    }
+
     pub(crate) fn global_at(self, target: Clock, now: Clock) -> Clock {
         let needed = i128::from(target.ticks()) - self.skew;
         let global = if needed <= 0 || target == Clock::default() {
@@ -53,8 +61,21 @@ impl NodeClock {
 }
 
 fn draw_signed(rng: &mut SimRng, max: u64) -> i128 {
-    let span = max.saturating_mul(2).saturating_add(1);
-    i128::from(rng.gen_range(span)) - i128::from(max)
+    let span = i128::from(max) * 2 + 1;
+    let offset = match u64::try_from(span) {
+        Ok(span) => i128::from(rng.gen_range(span)),
+        Err(_) => draw_65_bits_below(rng, span),
+    };
+    offset - i128::from(max)
+}
+
+fn draw_65_bits_below(rng: &mut SimRng, bound: i128) -> i128 {
+    loop {
+        let wide = i128::from(rng.next_u64()) * 2 + i128::from(rng.gen_bool());
+        if wide < bound {
+            return wide;
+        }
+    }
 }
 
 fn saturate(ticks: i128) -> Clock {
@@ -64,6 +85,9 @@ fn saturate(ticks: i128) -> Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::format;
+    use alloc::string::String;
+    use alloc::vec::Vec;
 
     fn clock(skew: i128, drift: i128) -> NodeClock {
         NodeClock {
@@ -98,5 +122,88 @@ mod tests {
         let c = clock(-10, 0);
         assert_eq!(c.local(Clock::new(3)), Clock::new(0));
         assert_eq!(c.local(Clock::new(15)), Clock::new(5));
+    }
+
+    #[test]
+    fn global_at_reaches_the_target_iff_u64_max_does() {
+        let samples = [
+            0,
+            1,
+            2,
+            999_999,
+            1 << 44,
+            u64::MAX / 2,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for rate_ppm in [1, 2, 999_999, 1_000_000, 1_000_001, 1_999_999] {
+            for skew in [-i128::from(u64::MAX), -7, 0, 7, i128::from(u64::MAX)] {
+                let c = NodeClock { skew, rate_ppm };
+                for target in samples.map(Clock::new) {
+                    for now in samples.map(Clock::new) {
+                        let reached = c.local(c.global_at(target, now)) >= target;
+                        assert_eq!(reached, c.local(Clock::new(u64::MAX)) >= target);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn slow_clock_never_reaches_a_far_target() {
+        let c = clock(0, -999_999);
+        let target = Clock::new(18_446_744_073_710);
+        let g = c.global_at(target, Clock::new(0));
+        assert_eq!(g, Clock::new(u64::MAX));
+        assert_eq!(c.local(g), Clock::new(18_446_744_073_709));
+        assert_eq!(c.due(Clock::new(0), target.ticks()), None);
+    }
+
+    #[test]
+    fn saturated_local_clock_is_never_due() {
+        let c = clock(0, 999_999);
+        let now = Clock::new(u64::MAX / 2 + 10_000_000_000_000);
+        let target = c.local(now).after(1_000);
+        assert_eq!(c.global_at(target, now), now);
+        assert_eq!(c.due(now, 1_000), None);
+        assert_eq!(c.due(now, 0), Some(now));
+    }
+
+    fn vectors() -> String {
+        let mut rng = SimRng::from_seed(crate::sim::Seed::new(0x000C_1A05));
+        let mut cases = Vec::new();
+        for rate_ppm in [1, 999_999, 1_000_000, 1_999_999] {
+            for skew in [-i128::from(u64::MAX), -1, 0, 1, i128::from(u64::MAX)] {
+                for [global, target, now] in [
+                    [0, 0, 0],
+                    [1, 1, 0],
+                    [1_000_001, u64::MAX, 7],
+                    [u64::MAX, 18_446_744_073_710, u64::MAX / 2],
+                    [u64::MAX / 2 + 1, 18_446_744_073_709, 0],
+                ] {
+                    cases.push((skew, rate_ppm, global, target, now));
+                }
+            }
+        }
+        for shift in 0..64 {
+            let skew = draw_signed(&mut rng, (u64::MAX >> 1) >> shift);
+            let rate_ppm = i128::from(rng.gen_range(1_999_999)) + 1;
+            let [global, target, now] = [0; 3].map(|_: u8| rng.next_u64() >> shift);
+            cases.push((skew, rate_ppm, global, target, now));
+        }
+        let line = |(skew, rate_ppm, global, target, now): (i128, i128, u64, u64, u64)| {
+            let c = NodeClock { skew, rate_ppm };
+            let local = c.local(Clock::new(global)).ticks();
+            let at = c.global_at(Clock::new(target), Clock::new(now)).ticks();
+            format!("{skew}\t{rate_ppm}\t{global}\t{target}\t{now}\t{local}\t{at}\n")
+        };
+        cases.into_iter().map(line).collect()
+    }
+
+    #[test]
+    fn vectors_match_the_verified_model() {
+        let golden = include_str!("../../testdata/node_clock_vectors.tsv");
+        let actual = vectors();
+        assert!(actual == golden, "node_clock_vectors.tsv should be:\n{actual}<end>");
     }
 }

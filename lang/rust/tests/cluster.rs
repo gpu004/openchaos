@@ -105,7 +105,7 @@ fn same_seed_and_config_give_same_trace(tc: TestCase) {
     let faults = draw_faults(&tc, n);
     let run = || {
         let mut cluster = build(seed, config.clone(), gossips(&fanouts), &faults);
-        cluster.run(MAX_STEPS);
+        assert!(cluster.run(MAX_STEPS).drained);
         cluster
     };
     let (a, b) = (run(), run());
@@ -119,7 +119,7 @@ fn no_delivery_across_an_active_partition(tc: TestCase) {
     let config = draw_sim_config(&tc, n);
     let faults = draw_faults(&tc, n);
     let mut cluster = build(draw_seed(&tc), config, gossips(&fanouts), &faults);
-    cluster.run(MAX_STEPS);
+    assert!(cluster.run(MAX_STEPS).drained);
 
     let mut cut_off: Option<BTreeSet<NodeId>> = None;
     for entry in cluster.trace().entries() {
@@ -207,7 +207,7 @@ fn requests_reach_up_nodes_and_drop_at_down_nodes() {
         .unwrap();
     cluster.inject(Clock::new(1), a, Hops(0)).unwrap();
     cluster.inject(Clock::new(1), b, Hops(0)).unwrap();
-    cluster.run(MAX_STEPS);
+    assert!(cluster.run(MAX_STEPS).drained);
     let outcomes: Vec<&TraceEntry> = cluster
         .trace()
         .entries()

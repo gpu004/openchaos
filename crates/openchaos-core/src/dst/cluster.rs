@@ -1,11 +1,11 @@
 //! Drives a set of [`Node`]s over a [`SimWorld`] with network and clock faults.
 
-use super::fault::Fault;
+use super::fault::{Fault, ScheduleError};
 use super::network::{MsgId, Network, NetworkConfig};
 use super::node::{Ctx, Effect, Node, NodeId};
 use super::node_clock::{ClockConfig, NodeClock};
 use super::trace::{DropReason, Trace, TraceEntry};
-use crate::sim::{Clock, EventId, InPast, RunSummary, Seed, SimWorld};
+use crate::sim::{Clock, EventId, RunSummary, Seed, SimWorld};
 use alloc::vec::Vec;
 
 /// Every fault parameter of a run, in one value a property test can generate.
@@ -28,7 +28,6 @@ enum Event<M> {
     Timer {
         node: NodeId,
         tag: u64,
-        incarnation: u64,
     },
     Request {
         to: NodeId,
@@ -43,7 +42,6 @@ struct Slot<N> {
     node: N,
     clock: NodeClock,
     up: bool,
-    incarnation: u64,
 }
 
 /// A deterministic cluster: same seed, config, nodes, and faults give the same [`Trace`].
@@ -54,6 +52,7 @@ pub struct Cluster<N: Node> {
     network: Network,
     trace: Trace,
     next_msg: u64,
+    pending_faults: usize,
 }
 
 impl<N: Node> Cluster<N> {
@@ -67,7 +66,6 @@ impl<N: Node> Cluster<N> {
                 node,
                 clock: NodeClock::draw(config.clock, world.rng()),
                 up: true,
-                incarnation: 0,
             })
             .collect();
         let mut cluster = Self {
@@ -76,6 +74,7 @@ impl<N: Node> Cluster<N> {
             network: Network::new(config.network),
             trace: Trace::default(),
             next_msg: 0,
+            pending_faults: 0,
         };
         for id in cluster.ids() {
             cluster.invoke(id, N::on_start);
@@ -87,9 +86,12 @@ impl<N: Node> Cluster<N> {
     ///
     /// # Errors
     ///
-    /// [`InPast`] if `at` is earlier than [`Cluster::now`].
-    pub fn schedule_fault(&mut self, at: Clock, fault: Fault) -> Result<EventId, InPast> {
-        self.world.schedule_at(at, Event::Fault(fault))
+    /// [`ScheduleError`] if `at` is earlier than [`Cluster::now`] or `fault` names an unknown node.
+    pub fn schedule_fault(&mut self, at: Clock, fault: Fault) -> Result<EventId, ScheduleError> {
+        self.check_known(fault.nodes())?;
+        let id = self.world.schedule_at(at, Event::Fault(fault))?;
+        self.pending_faults += 1;
+        Ok(id)
     }
 
     /// Queues a client request: [`Node::on_request`] runs on `to` at global time `at`.
@@ -98,8 +100,14 @@ impl<N: Node> Cluster<N> {
     ///
     /// # Errors
     ///
-    /// [`InPast`] if `at` is earlier than [`Cluster::now`].
-    pub fn inject(&mut self, at: Clock, to: NodeId, payload: N::Msg) -> Result<EventId, InPast> {
+    /// [`ScheduleError`] if `at` is earlier than [`Cluster::now`] or `to` is an unknown node.
+    pub fn inject(
+        &mut self,
+        at: Clock,
+        to: NodeId,
+        payload: N::Msg,
+    ) -> Result<EventId, ScheduleError> {
+        self.check_known(&[to])?;
         let msg = MsgId::new(self.next_msg);
         let id = self
             .world
@@ -121,11 +129,7 @@ impl<N: Node> Cluster<N> {
                 msg,
                 payload,
             } => self.deliver(at, from, to, msg, payload),
-            Event::Timer {
-                node,
-                tag,
-                incarnation,
-            } => self.fire(at, node, tag, incarnation),
+            Event::Timer { node, tag } => self.fire(at, node, tag),
             Event::Request { to, msg, payload } => self.request(at, to, msg, payload),
             Event::Fault(fault) => self.apply(at, fault),
         }
@@ -148,6 +152,12 @@ impl<N: Node> Cluster<N> {
     #[must_use]
     pub fn now(&self) -> Clock {
         self.world.clock()
+    }
+
+    /// Number of scheduled faults whose time hasn't come yet.
+    #[must_use]
+    pub fn pending_faults(&self) -> usize {
+        self.pending_faults
     }
 
     /// `id`'s local clock reading at the current global time.
@@ -179,6 +189,12 @@ impl<N: Node> Cluster<N> {
         &self.trace
     }
 
+    fn check_known(&self, ids: &[NodeId]) -> Result<(), ScheduleError> {
+        ids.iter()
+            .find(|id| id.index() >= self.slots.len())
+            .map_or(Ok(()), |&id| Err(ScheduleError::UnknownNode(id)))
+    }
+
     fn deliver(&mut self, at: Clock, from: NodeId, to: NodeId, msg: MsgId, payload: N::Msg) {
         let reason = if !self.is_up(to) {
             Some(DropReason::NodeDown)
@@ -205,16 +221,16 @@ impl<N: Node> Cluster<N> {
         self.invoke(to, |node, ctx| node.on_request(ctx, payload));
     }
 
-    fn fire(&mut self, at: Clock, node: NodeId, tag: u64, incarnation: u64) {
-        let slot = &self.slots[node.index()];
-        if !slot.up || slot.incarnation != incarnation {
-            return;
-        }
+    fn fire(&mut self, at: Clock, node: NodeId, tag: u64) {
         self.trace.push(TraceEntry::Timer { at, node, tag });
         self.invoke(node, |n, ctx| n.on_timer(ctx, tag));
     }
 
     fn apply(&mut self, at: Clock, fault: Fault) {
+        self.pending_faults -= 1;
+        if !self.has_effect(&fault) {
+            return;
+        }
         self.trace.push(TraceEntry::Fault {
             at,
             fault: fault.clone(),
@@ -224,18 +240,24 @@ impl<N: Node> Cluster<N> {
             Fault::Heal => self.network.heal(),
             Fault::Crash(id) => {
                 let slot = &mut self.slots[id.index()];
-                if slot.up {
-                    slot.up = false;
-                    slot.incarnation += 1;
-                    slot.node.on_crash();
-                }
+                slot.up = false;
+                slot.node.on_crash();
+                self.world
+                    .retain(|event| !matches!(event, Event::Timer { node, .. } if *node == id));
             }
             Fault::Restart(id) => {
-                if !self.is_up(id) {
-                    self.slots[id.index()].up = true;
-                    self.invoke(id, N::on_restart);
-                }
+                self.slots[id.index()].up = true;
+                self.invoke(id, N::on_restart);
             }
+        }
+    }
+
+    fn has_effect(&self, fault: &Fault) -> bool {
+        match fault {
+            Fault::Partition(_) => true,
+            Fault::Heal => self.network.is_partitioned(),
+            Fault::Crash(id) => self.is_up(*id),
+            Fault::Restart(id) => !self.is_up(*id),
         }
     }
 
@@ -287,18 +309,9 @@ impl<N: Node> Cluster<N> {
 
     fn set_timer(&mut self, node: NodeId, delay: u64, tag: u64) {
         let now = self.now();
-        let slot = &self.slots[node.index()];
-        let target = slot.clock.local(now).after(delay);
-        let at = slot.clock.global_at(target, now);
-        let incarnation = slot.incarnation;
-        self.queue(
-            at,
-            Event::Timer {
-                node,
-                tag,
-                incarnation,
-            },
-        );
+        if let Some(at) = self.slots[node.index()].clock.due(now, delay) {
+            self.queue(at, Event::Timer { node, tag });
+        }
     }
 
     fn queue(&mut self, at: Clock, event: Event<N::Msg>) {

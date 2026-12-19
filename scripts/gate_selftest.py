@@ -106,6 +106,7 @@ LANG_PLANTS = {
     "pointer address": (METHOD, "pub fn f(x: &u8) -> usize { core::ptr::from_ref(x).addr() }"),
     "mutable pointer address": (METHOD, "pub fn f(x: &mut u8) -> usize { core::ptr::from_mut(x).addr() }"),
     "pointer format": ("clippy::pointer_format", "pub fn f(x: &u8) -> String { format!(\"{x:p}\") }"),
+    "debug_assert!": ("clippy::disallowed_macros", "pub fn f(a: bool) { debug_assert!(a); }"),
     "unreachable!": ("clippy::unreachable", "pub fn f() { unreachable!() }"),
     "process::exit": ("clippy::exit", "pub fn f() { std::process::exit(1) }"),
     ".ok() on a Result": ("clippy::unused_result_ok", "pub fn f() { std::fs::remove_file(\"x\").ok(); }"),

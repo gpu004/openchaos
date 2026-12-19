@@ -54,3 +54,9 @@ disallowed-methods = [
   { path = "const_ptr::addr", reason = "pointer addresses change between runs; compare ids or values" },
   { path = "mut_ptr::addr", reason = "pointer addresses change between runs; compare ids or values" },
 ]
+
+disallowed-macros = [
+  { path = "std::debug_assert", reason = "release builds skip it, so the check silently disappears; use assert! or return an error" },
+  { path = "std::debug_assert_eq", reason = "release builds skip it, so the check silently disappears; use assert! or return an error" },
+  { path = "std::debug_assert_ne", reason = "release builds skip it, so the check silently disappears; use assert! or return an error" },
+]

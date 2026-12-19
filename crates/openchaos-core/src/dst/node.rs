@@ -26,6 +26,21 @@ impl NodeId {
 }
 
 /// A user state machine. The cluster calls these handlers outside the event queue.
+///
+/// ```mermaid
+/// stateDiagram-v2
+///     [*] --> Up: on_start
+///     Up --> Down: crash, pending timers are discarded, on_crash
+///     Down --> Up: restart, on_restart
+///     Up --> Up: message over a whole link, on_message
+///     Up --> Up: message over a cut link, dropped
+///     Up --> Up: request, on_request
+///     Up --> Up: timer due, on_timer
+///     Down --> Down: message or request, dropped
+/// ```
+///
+/// Messages already in flight survive a crash of either end. They are dropped only if the
+/// receiver is still down when they arrive.
 pub trait Node {
     /// Message type exchanged between nodes. Cloned when the network duplicates a message.
     type Msg: Clone;
@@ -107,11 +122,23 @@ impl<'a, M> Ctx<'a, M> {
     }
 
     /// Hands `msg` to the network after the handler returns.
+    ///
+    /// # Panics
+    ///
+    /// If the cluster has no node `to`.
+    #[track_caller]
     pub fn send(&mut self, to: NodeId, msg: M) {
+        assert!(
+            to.get() < self.nodes,
+            "node {} sent to unknown node {}",
+            self.id.get(),
+            to.get()
+        );
         self.effects.push(Effect::Send { to, msg });
     }
 
     /// Fires [`Node::on_timer`] with `tag` once the local clock has advanced by `delay` ticks.
+    /// Never fires if that clock can't advance so far by global time `u64::MAX`.
     pub fn set_timer(&mut self, delay: u64, tag: u64) {
         self.effects.push(Effect::Timer { delay, tag });
     }

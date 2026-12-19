@@ -18,6 +18,8 @@ where
     }
 }
 
+/// How a run ended. A run that isn't `drained` stopped at its step limit.
+#[must_use = "a run can stop at its step limit with events still queued"]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RunSummary {
     pub delivered: u64,
@@ -84,6 +86,10 @@ impl<T> SimWorld<T> {
     /// Saturates at `u64::MAX` ticks.
     pub fn schedule_in(&mut self, delay: u64, payload: T) -> EventId {
         self.scheduler.schedule_after(delay, payload)
+    }
+
+    pub(crate) fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        self.scheduler.retain(keep);
     }
 
     /// Delivers the earliest event and advances the clock to its time.

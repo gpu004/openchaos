@@ -68,6 +68,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: sh scripts/check.sh repo
         env:

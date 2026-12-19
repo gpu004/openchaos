@@ -116,6 +116,11 @@ impl<T> Scheduler<T> {
         self.heap.peek().map(|Reverse(e)| e.key())
     }
 
+    pub(crate) fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        self.heap
+            .retain(|Reverse(Entry(event))| keep(&event.payload));
+    }
+
     pub(crate) fn pop(&mut self) -> Option<TimedEvent<T>> {
         let Reverse(Entry(event)) = self.heap.pop()?;
         self.now = event.at;
@@ -137,6 +142,17 @@ mod tests {
         assert_eq!(s.pop().unwrap().id, b);
         assert_eq!(s.pop().unwrap().payload, "late");
         assert_eq!(s.now(), Clock::new(5));
+    }
+
+    #[test]
+    fn every_event_gets_its_own_id() {
+        let mut s = Scheduler::new();
+        let ids = [
+            s.schedule_after(0, ()),
+            s.schedule(Clock::new(9), ()).unwrap(),
+            s.schedule_after(4, ()),
+        ];
+        assert_eq!(ids.map(EventId::get), [0, 1, 2]);
     }
 
     #[test]

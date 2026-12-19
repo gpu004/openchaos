@@ -34,6 +34,7 @@ commit_subjects() {
 
 repo() {
   sh scripts/lint-arch.sh
+  sh scripts/gate-selftest.sh
   commit_subjects
   uvx typos@1.53.0
   uvx taplo@0.9.3 fmt --check

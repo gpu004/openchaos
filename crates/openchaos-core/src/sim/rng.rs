@@ -125,6 +125,20 @@ mod tests {
     }
 
     #[test]
+    fn gen_range_rejects_words_that_would_bias_it() {
+        let mut rng = SimRng::from_seed(Seed::new(5));
+        let draws = 30_000;
+        let hits = (0..draws)
+            .filter(|_| rng.gen_range(3 << 30) % 3 == 0)
+            .count();
+        assert!((9_500..10_500).contains(&hits), "32-bit: {hits}");
+        let hits = (0..draws)
+            .filter(|_| rng.gen_range(3 << 62) < (1 << 62))
+            .count();
+        assert!((9_500..10_500).contains(&hits), "64-bit: {hits}");
+    }
+
+    #[test]
     fn golden_first_u64_for_seed_0() {
         let mut zero = SimRng::from_seed(Seed::new(0));
         assert_eq!(zero.next_u64(), 0xda23_aa7a_8b1f_aad2);
