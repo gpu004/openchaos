@@ -8,5 +8,5 @@ mod valgrind;
 
 pub use callgrind::Metrics;
 pub use hooks::bench;
-pub use report::{compare, Change, Comparison, Report};
+pub use report::{Change, Comparison, Report, compare};
 pub use valgrind::{measure, valgrind_version};

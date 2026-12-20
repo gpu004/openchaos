@@ -161,7 +161,7 @@ impl Leader {
         let newest = replies
             .values()
             .max_by_key(|(log_epoch, log)| (*log_epoch, log.len()));
-        self.log = newest.map(|(_, log)| log.clone()).unwrap_or_default();
+        self.log = newest.map_or_default(|(_, log)| log.clone());
         self.recovering = None;
         self.broadcast(ctx);
     }

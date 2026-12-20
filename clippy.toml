@@ -3,7 +3,6 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-dbg-in-tests = false
 allow-print-in-tests = false
-msrv = "1.86"
 
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "iteration order is randomized per process; use BTreeMap so sims stay seed-deterministic" },

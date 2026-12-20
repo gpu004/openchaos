@@ -3,6 +3,7 @@ name = "openchaos-bench"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 description = "Deterministic instruction-count benchmarks under callgrind, trimmed from CodSpeed's simulation runner"
 readme = "README.md"

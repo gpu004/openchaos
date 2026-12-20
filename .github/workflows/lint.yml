@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        toolchain: [stable, beta, "1.86"]
+        toolchain: [stable, beta, "1.100"]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -45,7 +45,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y valgrind
       - if: matrix.toolchain == 'stable'
         run: cargo fmt --all -- --check
-      - if: matrix.toolchain != '1.86'
+      - if: matrix.toolchain != '1.100'
         run: cargo clippy --workspace --all-targets --all-features
       - run: cargo test --workspace --all-targets
       - run: |

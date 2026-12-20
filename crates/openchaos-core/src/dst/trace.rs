@@ -3,7 +3,7 @@
 use super::fault::Fault;
 use super::network::MsgId;
 use super::node::NodeId;
-use crate::sim::{fnv1a64, Clock};
+use crate::sim::{Clock, fnv1a64};
 use core::fmt;
 
 /// Why the network dropped a message.

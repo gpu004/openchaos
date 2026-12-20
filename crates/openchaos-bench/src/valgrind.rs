@@ -1,6 +1,6 @@
 use crate::callgrind::parse_profile;
 use crate::report::Report;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -165,7 +165,7 @@ fn files_with_extension(dir: &Path, extension: &str) -> Result<Vec<PathBuf>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{valgrind_args, CodspeedBuild, DETERMINISTIC_RNG};
+    use super::{CodspeedBuild, DETERMINISTIC_RNG, valgrind_args};
 
     #[test]
     fn parses_codspeed_builds() {

@@ -1,8 +1,8 @@
-use hegel::generators as gs;
 use hegel::TestCase;
+use hegel::generators as gs;
 use openchaos::{
-    draw_faults, draw_seed, draw_sim_config, Clock, Cluster, Ctx, DropReason, Fault, MsgId,
-    NetworkConfig, Node, NodeId, Seed, SimConfig, TraceEntry,
+    Clock, Cluster, Ctx, DropReason, Fault, MsgId, NetworkConfig, Node, NodeId, Seed, SimConfig,
+    TraceEntry, draw_faults, draw_seed, draw_sim_config,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

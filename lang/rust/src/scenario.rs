@@ -1,7 +1,7 @@
 //! A whole simulated run as one value: Hegel draws it, shrinks it, and prints it on failure.
 
-use hegel::generators::PrintableGenerator;
 use hegel::TestCase;
+use hegel::generators::PrintableGenerator;
 use openchaos_core::{Clock, Cluster, Fault, Node, NodeId, Seed, SimConfig};
 
 use crate::bind::{draw_faults, draw_seed, draw_sim_config, draw_workload};

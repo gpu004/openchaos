@@ -1,6 +1,6 @@
-use hegel::generators as gs;
 use hegel::TestCase;
-use openchaos::{draw_seed, draw_world, Clock, EventId, Seed, SimWorld};
+use hegel::generators as gs;
+use openchaos::{Clock, EventId, Seed, SimWorld, draw_seed, draw_world};
 
 #[derive(Debug, Clone, Copy)]
 enum Op {
