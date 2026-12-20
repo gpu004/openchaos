@@ -45,3 +45,8 @@ undocumented_unsafe_blocks = "deny"
 unimplemented = "deny"
 unwrap_used = "deny"
 use_debug = "deny"
+
+[workspace.metadata.blaze.unsafe-scripts]
+clap_derive = { reason = "audited", kind = "proc-macro" }
+hegeltest-macros = { reason = "audited", kind = "proc-macro" }
+serde_derive = { reason = "audited", kind = "proc-macro" }
