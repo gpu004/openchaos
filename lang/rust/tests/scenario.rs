@@ -2,8 +2,8 @@
 
 use core::any::Any;
 use core::panic::AssertUnwindSafe;
-use hegel::generators as gs;
 use hegel::TestCase;
+use hegel::generators as gs;
 use openchaos::{Clock, Cluster, Ctx, Fault, Node, NodeId, Scenario, Seed, Settled, SimConfig};
 use std::panic::catch_unwind;
 

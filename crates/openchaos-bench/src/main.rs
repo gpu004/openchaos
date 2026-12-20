@@ -1,8 +1,8 @@
 //! `openchaos-bench` CLI: `run` a command under callgrind, `compare` two reports.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
-use openchaos_bench::{compare, measure, Report};
+use openchaos_bench::{Report, compare, measure};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};

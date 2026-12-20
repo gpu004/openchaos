@@ -1,7 +1,7 @@
 //! Runs the `sim_events` example under callgrind twice and expects identical counts.
 
-use anyhow::{ensure, Context, Result};
-use openchaos_bench::{valgrind_version, Report};
+use anyhow::{Context, Result, ensure};
+use openchaos_bench::{Report, valgrind_version};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

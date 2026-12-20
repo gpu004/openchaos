@@ -3,7 +3,6 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-dbg-in-tests = false
 allow-print-in-tests = false
-msrv = "1.86"
 excessive-nesting-threshold = 5
 
 disallowed-types = [

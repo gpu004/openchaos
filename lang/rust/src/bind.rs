@@ -1,8 +1,8 @@
-use hegel::generators::{self as gs, PrintableGenerator};
 use hegel::TestCase;
+use hegel::generators::{self as gs, PrintableGenerator};
 use openchaos_core::{
-    Clock, ClockConfig, Fault, Latency, NetworkConfig, NodeId, Seed, SimConfig, SimWorld,
-    MAX_DRIFT_PPM,
+    Clock, ClockConfig, Fault, Latency, MAX_DRIFT_PPM, NetworkConfig, NodeId, Seed, SimConfig,
+    SimWorld,
 };
 
 use crate::scenario::Request;

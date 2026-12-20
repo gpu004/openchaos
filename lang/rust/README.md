@@ -6,6 +6,12 @@ Re-exports [`openchaos-core`](../../crates/openchaos-core) and adds
 and `draw_workload` draw timed faults and client requests. `Scenario` bundles
 all of these; see the quick start in the [top-level README](../../README.md).
 
+The workspace `hegel.toml` sets `nondeterminism_strictness = "error"` in the
+`development` and `ci` profiles. Since hegeltest 0.48, Hegel accepts a test
+that gives different results on the same input and reports its failure with a
+caveat. Here, that test fails with `Flaky`, because openchaos simulations must
+replay exactly from a seed.
+
 ```rust
 use hegel::TestCase;
 use openchaos::{draw_world, Clock};

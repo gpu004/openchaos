@@ -179,7 +179,7 @@ impl<N: Node> Cluster<N> {
     }
 
     /// Every node id, in order.
-    pub fn ids(&self) -> impl Iterator<Item = NodeId> {
+    pub fn ids(&self) -> impl Iterator<Item = NodeId> + use<N> {
         (0u32..).map(NodeId::new).take(self.slots.len())
     }
 

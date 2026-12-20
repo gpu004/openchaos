@@ -11,7 +11,7 @@ fn run_events(initial: u64) -> u64 {
     }
     world
         .run(u64::MAX, &mut |w: &mut SimWorld<u64>, n: u64| {
-            if n % 4 == 0 {
+            if n.is_multiple_of(4) {
                 let delay = 1 + w.rng().gen_range(8);
                 w.schedule_in(delay, n + 1);
             }

@@ -129,7 +129,7 @@ mod tests {
         let mut rng = SimRng::from_seed(Seed::new(5));
         let draws = 30_000;
         let hits = (0..draws)
-            .filter(|_| rng.gen_range(3 << 30) % 3 == 0)
+            .filter(|_| rng.gen_range(3 << 30).is_multiple_of(3))
             .count();
         assert!((9_500..10_500).contains(&hits), "32-bit: {hits}");
         let hits = (0..draws)

@@ -9,10 +9,10 @@ default-members = [
 
 [workspace.package]
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gpu004/openchaos"
-rust-version = "1.86"
+rust-version = "1.100"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -50,3 +50,8 @@ unreachable = "deny"
 unused_result_ok = "deny"
 unwrap_used = "deny"
 use_debug = "deny"
+
+[workspace.metadata.blaze.unsafe-scripts]
+clap_derive = { reason = "audited", kind = "proc-macro" }
+hegeltest-macros = { reason = "audited", kind = "proc-macro" }
+serde_derive = { reason = "audited", kind = "proc-macro" }

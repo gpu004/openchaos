@@ -1,11 +1,11 @@
 //! A small model of nodes, timers and in-flight messages, checked against what [`Cluster`]
 //! traced and what its nodes saw.
 
-use hegel::generators as gs;
 use hegel::TestCase;
+use hegel::generators as gs;
 use openchaos::{
-    draw_faults, draw_seed, draw_sim_config, draw_workload, Clock, Cluster, Ctx, DropReason, Fault,
-    Latency, MsgId, Node, NodeId, Scenario, Seed, Settled, SimConfig, TraceEntry,
+    Clock, Cluster, Ctx, DropReason, Fault, Latency, MsgId, Node, NodeId, Scenario, Seed, Settled,
+    SimConfig, TraceEntry, draw_faults, draw_seed, draw_sim_config, draw_workload,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -228,10 +228,11 @@ fn check_nodes(
 }
 
 fn decode(bytes: &[u8]) -> Option<String> {
-    let mut words = bytes.chunks_exact(8).map(|chunk| {
-        let shift_in = |word: u64, &byte: &u8| (word << 8) | u64::from(byte);
-        chunk.iter().rev().fold(0, shift_in)
-    });
+    let mut words = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|chunk| u64::from_le_bytes(*chunk));
     let mut out = String::new();
     while let Some(tag) = words.next() {
         let mut next = || words.next();

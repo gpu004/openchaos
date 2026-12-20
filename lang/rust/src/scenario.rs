@@ -6,7 +6,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic::{catch_unwind, resume_unwind};
 
 use hegel::generators::PrintableGenerator;
-use hegel::{currently_in_test_context, TestCase};
+use hegel::{TestCase, currently_in_test_context};
 use openchaos_core::{Clock, Cluster, Fault, Node, NodeId, ScheduleError, Seed, SimConfig, Trace};
 
 use crate::bind::{draw_faults, draw_seed, draw_sim_config, draw_workload};
