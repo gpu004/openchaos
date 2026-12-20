@@ -5,6 +5,9 @@ Re-exports [`openchaos-core`](../../crates/openchaos-core) and adds
 `draw_sim_config`, which draws a `SimConfig` for a `Cluster`. `draw_faults`
 and `draw_workload` draw timed faults and client requests. `Scenario` bundles
 all of these; see the quick start in the [top-level README](../../README.md).
+A failing test case prints each draw as a named value, such as
+`let faults_1 = [(Clock(0), Crash(NodeId(0)))];` or
+`let scenario_1 = Scenario { .. };`.
 
 The workspace `hegel.toml` sets `nondeterminism_strictness = "error"` in the
 `development` and `ci` profiles. Since hegeltest 0.48, Hegel accepts a test

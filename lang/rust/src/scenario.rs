@@ -1,7 +1,9 @@
 //! A whole simulated run as one value: Hegel draws it, shrinks it, and prints it on failure.
 
+use core::fmt::Debug;
+
 use hegel::TestCase;
-use hegel::generators::PrintableGenerator;
+use hegel::generators::{BoxedPrintableGenerator, PrintableGenerator};
 use openchaos_core::{Clock, Cluster, Fault, Node, NodeId, Seed, SimConfig};
 
 use crate::bind::{draw_faults, draw_seed, draw_sim_config, draw_workload};
@@ -32,21 +34,35 @@ pub struct Scenario<T> {
     pub max_steps: u64,
 }
 
-impl<T> Scenario<T> {
+impl<T: Debug + 'static> Scenario<T> {
     /// Draws a scenario for `nodes` nodes whose client operations come from `ops`.
+    /// A failing test case reports it as one value, `let scenario_N = Scenario { .. };`.
     pub fn draw(
         tc: &TestCase,
         nodes: u32,
-        ops: impl PrintableGenerator<T>,
+        ops: impl PrintableGenerator<T> + Send + Sync + 'static,
         max_steps: u64,
     ) -> Self {
-        Self {
-            seed: draw_seed(tc),
-            config: draw_sim_config(tc, nodes),
-            faults: draw_faults(tc, nodes),
-            workload: draw_workload(tc, nodes, ops),
-            max_steps,
-        }
+        tc.draw_named(
+            "scenario",
+            scenarios(nodes, ops.boxed_printable(), max_steps),
+        )
+    }
+}
+
+#[hegel::composite]
+fn scenarios<T: Debug + 'static>(
+    tc: &TestCase,
+    nodes: u32,
+    ops: BoxedPrintableGenerator<'static, T>,
+    max_steps: u64,
+) -> Scenario<T> {
+    Scenario {
+        seed: draw_seed(tc),
+        config: draw_sim_config(tc, nodes),
+        faults: draw_faults(tc, nodes),
+        workload: draw_workload(tc, nodes, ops),
+        max_steps,
     }
 }
 
@@ -98,7 +114,7 @@ impl<T: Clone> Scenario<T> {
     where
         N: Node,
         N::Msg: From<T>,
-        T: core::fmt::Debug,
+        T: Debug,
     {
         let cluster = self.replay(nodes);
         if let Err(why) = property(&cluster) {
