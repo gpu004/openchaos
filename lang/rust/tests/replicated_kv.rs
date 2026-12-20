@@ -293,7 +293,7 @@ fn no_acked_write_lost(cluster: &Cluster<Replica>) -> Result<(), String> {
     Ok(())
 }
 
-#[hegel::test(test_cases = 1000)]
+#[hegel::test(profile = "thorough")]
 fn replicated_acks_survive_crashes_and_partitions(tc: TestCase) {
     draw_scenario(&tc).check(replicas(Ack::Replicated), no_acked_write_lost);
 }

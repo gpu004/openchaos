@@ -10,7 +10,20 @@ The workspace `hegel.toml` sets `nondeterminism_strictness = "error"` in the
 `development` and `ci` profiles. Since hegeltest 0.48, Hegel accepts a test
 that gives different results on the same input and reports its failure with a
 caveat. Here, that test fails with `Flaky`, because openchaos simulations must
-replay exactly from a seed.
+replay exactly from a seed. Hegel replays only failing test cases, so this
+catches a failure that does not reproduce, not a passing run that would trace
+differently a second time. The `same_seed_*` and
+`replay_reproduces_the_trace_hash` tests check that.
+
+Hegel finds `hegel.toml` by walking up from the test process's working
+directory. `cargo test` starts in `lang/rust`, so it finds the file at the
+workspace root. A runner that starts tests elsewhere must set `HEGEL_CONFIG`
+to the file's path, or the strictness falls back to Hegel's default.
+
+A setting in `#[hegel::test(...)]` wins over `HEGEL_TEST_CASES` and the other
+`HEGEL_*` variables. A test that needs a larger default budget and should still
+follow those variables uses a profile instead, as
+`replicated_acks_survive_crashes_and_partitions` uses `thorough`.
 
 ```rust
 use hegel::TestCase;
