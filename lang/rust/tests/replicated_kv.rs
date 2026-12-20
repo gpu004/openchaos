@@ -14,10 +14,10 @@ const MAX_STEPS: u64 = 50_000;
 fn draw_scenario(tc: &TestCase) -> Scenario<Put> {
     let put = gs::tuples!(gs::integers::<u8>().max_value(3), gs::integers::<u8>())
         .map(|(key, value)| Put { key, value });
-    Scenario::draw(tc, NODES, put.print_as_debug(), MAX_STEPS)
+    Scenario::draw(tc, NODES, put, MAX_STEPS)
 }
 
-#[hegel::test(test_cases = 1000)]
+#[hegel::test(profile = "thorough")]
 fn replicated_acks_survive_crashes_and_partitions(tc: TestCase) {
     draw_scenario(&tc).check(replicas(Ack::Replicated), no_acked_write_lost);
 }

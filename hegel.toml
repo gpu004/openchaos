@@ -3,3 +3,6 @@ nondeterminism_strictness = "error"
 
 [profiles.ci]
 nondeterminism_strictness = "error"
+
+[profiles.thorough]
+test_cases = 1000
