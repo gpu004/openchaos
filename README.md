@@ -48,20 +48,36 @@ fn no_acked_write_is_lost(tc: TestCase) {
 and delivers it to `Node::on_request`. `scenario.replay(nodes)` returns the same
 cluster, with the same `trace().hash()`, every time, and how the run ended.
 
-[`lang/rust/tests/replicated_kv.rs`](lang/rust/tests/replicated_kv.rs) is a
-3-node replicated KV store. Its leader acknowledges writes either after a
-follower stores them or immediately. Hegel shrinks the immediate version to
-one write at time 0 and a leader crash at time 1:
+[`lang/rust/examples/sim/replicated_kv.rs`](lang/rust/examples/sim/replicated_kv.rs)
+is a 3-node replicated KV store. Its leader acknowledges writes either after a
+follower stores them (`kv`) or immediately (`kv-early`). Hegel shrinks the
+immediate version to one write at time 0 and a leader crash at time 1:
 
 ```text
 property failed: acknowledged write WriteId { epoch: 0, index: 0 } missing on node 0
-Scenario { seed: Seed(0), config: SimConfig { .. }, faults: [(Clock(1), Crash(NodeId(0)))],
-           workload: [Request { at: Clock(0), to: NodeId(0), op: Put { key: 0, value: 0 } }], .. }
+seed 0
+...
+max-steps 50000
+at 1 crash 0
+at 0 request 0 put 0 0
+trace hash 0x...
 t=0 request ->0 #0
 t=1 crash 0
 t=2 restart 0
 ...
 ```
+
+The lines from `seed` up to `trace hash` are the scenario. Save them to a file to
+replay the failure without Hegel:
+
+```bash
+cargo run -p openchaos --example sim -- run kv-early failure.scenario
+cargo run -p openchaos --example sim -- check
+```
+
+`run` prints the trace, final node state, verdict and trace hash. `check` compares
+the scenarios in `lang/rust/tests/golden` with their saved traces, as `cargo test`
+does, and prints a diff. `--help` on either lists its exit codes.
 
 ## Design
 

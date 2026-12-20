@@ -83,7 +83,10 @@ fn check_fails_until_the_last_restart_has_run() {
             crash_at_199(max_steps).check(heartbeats(), |_: &Cluster<Heartbeat>, _| Ok(()));
         });
         assert!(text.contains("before the settle step"), "{text}");
-        assert!(text.contains("max_steps: "), "{text}");
+        assert!(
+            text.contains(&format!("\nmax-steps {max_steps}\n")),
+            "{text}"
+        );
     }
     crash_at_199(32).check(heartbeats(), |cluster: &Cluster<Heartbeat>, settled| {
         assert!(cluster.ids().all(|id| cluster.is_up(id)));
@@ -109,7 +112,7 @@ fn check_reports_a_scenario_made_for_more_nodes() {
 }
 
 #[hegel::test]
-#[should_panic(expected = "request 10 is too big\nScenario { seed: Seed(0)")]
+#[should_panic(expected = "request 10 is too big\nseed 0\n")]
 fn handler_panics_shrink_and_carry_the_scenario(tc: TestCase) {
     let scenario = Scenario::draw(&tc, NODES, gs::integers::<u8>(), 1_000);
     scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(()));
@@ -122,7 +125,7 @@ fn handler_and_property_panics_carry_the_trace() {
     let text = panic_text(|| {
         scenario.check(fragile(), |_: &Cluster<Fragile>, _| panic!("bad state"));
     });
-    assert!(text.contains("bad state\nScenario {"), "{text}");
+    assert!(text.contains("bad state\nseed 0\n"), "{text}");
     assert!(text.contains(crash_only), "{text}");
 
     scenario.workload = vec![openchaos::Request {
@@ -131,14 +134,11 @@ fn handler_and_property_panics_carry_the_trace() {
         op: 200,
     }];
     let text = panic_text(|| scenario.check(fragile(), |_: &Cluster<Fragile>, _| Ok(())));
-    assert!(
-        text.contains("request 200 is too big\nScenario {"),
-        "{text}"
-    );
+    assert!(text.contains("request 200 is too big\nseed 0\n"), "{text}");
     assert!(text.contains("\ntrace hash 0x"), "{text}");
     assert!(text.ends_with("t=3 request ->1 #0\n"), "{text}");
 
     let nodes = vec![Fragile { starts: false }];
     let text = panic_text(|| scenario.check(nodes, |_: &Cluster<Fragile>, _| Ok(())));
-    assert!(text.contains("cannot start\nScenario {"), "{text}");
+    assert!(text.contains("cannot start\nseed 0\n"), "{text}");
 }

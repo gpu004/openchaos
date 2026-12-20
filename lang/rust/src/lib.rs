@@ -2,6 +2,7 @@
 
 mod bind;
 mod scenario;
+mod scenario_text;
 
 pub use bind::{draw_faults, draw_seed, draw_sim_config, draw_workload, draw_world};
 pub use openchaos_core::{
@@ -10,3 +11,4 @@ pub use openchaos_core::{
     SimConfig, SimRng, SimWorld, TimedEvent, Trace, TraceEntry,
 };
 pub use scenario::{Request, Scenario, Settled, Unsettled};
+pub use scenario_text::ParseScenarioError;

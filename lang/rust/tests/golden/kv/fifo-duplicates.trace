@@ -1,0 +1,77 @@
+t=0 request ->0 #0
+t=5 request ->2 #1
+t=5 send 2->0 #3
+t=9 deliver 2->0 #3
+t=20 timer 0 tag=0
+t=20 send 0->1 #4
+t=20 send 0->2 #5
+t=30 crash 1
+t=40 timer 0 tag=0
+t=40 send 0->1 #6
+t=40 send 0->2 #7
+t=46 deliver 0->2 #5
+t=46 send 2->0 #8
+t=46 deliver 0->2 #5
+t=46 send 2->0 #9
+t=48 drop #4 node-down
+t=48 drop #4 node-down
+t=50 request ->0 #2
+t=57 deliver 0->2 #7
+t=57 send 2->0 #10
+t=60 timer 0 tag=0
+t=60 send 0->1 #11
+t=60 send 0->2 #12
+t=62 deliver 0->2 #12
+t=62 send 2->0 #13
+t=69 deliver 2->0 #8
+t=69 deliver 2->0 #8
+t=69 deliver 2->0 #9
+t=69 deliver 2->0 #9
+t=71 deliver 2->0 #10
+t=75 drop #6 node-down
+t=76 drop #11 node-down
+t=80 restart 1
+t=80 timer 0 tag=0
+t=80 send 0->1 #14
+t=80 send 0->2 #15
+t=80 deliver 2->0 #13
+t=80 deliver 2->0 #13
+t=87 deliver 0->1 #11
+t=87 send 1->0 #16
+t=87 deliver 0->1 #14
+t=87 send 1->0 #17
+t=88 deliver 0->2 #12
+t=88 send 2->0 #18
+t=88 deliver 0->2 #15
+t=88 send 2->0 #19
+t=96 deliver 0->1 #14
+t=96 send 1->0 #20
+t=100 timer 0 tag=0
+t=100 send 0->1 #21
+t=113 deliver 2->0 #18
+t=120 timer 0 tag=0
+t=120 send 0->1 #22
+t=122 deliver 1->0 #16
+t=122 deliver 1->0 #17
+t=122 deliver 1->0 #17
+t=122 deliver 1->0 #20
+t=122 deliver 1->0 #20
+t=124 deliver 2->0 #19
+t=124 deliver 2->0 #19
+t=138 deliver 0->1 #21
+t=138 send 1->0 #23
+t=138 deliver 0->1 #21
+t=138 send 1->0 #24
+t=140 timer 0 tag=0
+t=150 deliver 0->1 #22
+t=150 send 1->0 #25
+t=158 deliver 1->0 #23
+t=158 deliver 1->0 #23
+t=158 deliver 1->0 #24
+t=158 deliver 1->0 #25
+t=182 deliver 1->0 #25
+node 0 leader epoch=0 acked=0.0,0.1,0.2, log=0.0:0=1,0.1:1=2,0.2:2=3,
+node 1 follower epoch=0 log=0.0:0=1,0.1:1=2,0.2:2=3,
+node 2 follower epoch=0 log=0.0:0=1,0.1:1=2,0.2:2=3,
+verdict pass
+hash 0xf57b4c871ff1829f

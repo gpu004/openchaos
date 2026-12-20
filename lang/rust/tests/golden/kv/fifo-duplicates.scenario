@@ -1,0 +1,11 @@
+# In-order links with duplicates and a follower crash.
+seed 11
+latency 1 40
+duplicate-per-million 500000
+reorder false
+max-steps 50000
+at 30 crash 1
+at 80 restart 1
+at 0 request 0 put 0 1
+at 5 request 2 put 1 2
+at 50 request 0 put 2 3

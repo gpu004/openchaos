@@ -155,7 +155,7 @@ impl<T: Clone> Scenario<T> {
     ///
     /// # Panics
     ///
-    /// With the scenario, trace hash, and trace when `property` returns an error, when it or a
+    /// With the scenario as text it can be parsed from, trace hash, and trace when `property` returns an error, when it or a
     /// node handler panics, or when the run ended before every node was restarted, which leaves
     /// `property` uncalled. The trace is empty if [`Node::on_start`] panicked while the cluster
     /// was being built. A panic whose payload is not text, which is how Hegel ends a test case
@@ -172,7 +172,7 @@ impl<T: Clone> Scenario<T> {
     ) where
         N: Node,
         N::Msg: From<T>,
-        T: fmt::Debug,
+        T: fmt::Display,
     {
         let mut cluster = None;
         let outcome = catch_unwind(AssertUnwindSafe(|| {
@@ -182,7 +182,7 @@ impl<T: Clone> Scenario<T> {
         let report = || {
             let unstarted = Trace::default();
             let trace = cluster.as_ref().map_or(&unstarted, Cluster::trace);
-            format!("{self:?}\ntrace hash {:#018x}\n{trace}", trace.hash())
+            format!("{self}trace hash {:#018x}\n{trace}", trace.hash())
         };
         match outcome {
             Ok(Ok(Ok(()))) => {}

@@ -14,5 +14,9 @@ categories = ["development-tools::testing", "simulation"]
 openchaos-core = { path = "../../crates/openchaos-core" }
 hegeltest = "0.54"
 
+[dev-dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+
 [lints]
 workspace = true

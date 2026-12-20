@@ -1,0 +1,18 @@
+# Loss, duplicates, reordering, skewed clocks, a partition, and a leader crash with writes in flight.
+seed 7
+latency 1 30
+link 0 1 5 60
+drop-per-million 150000
+duplicate-per-million 400000
+reorder true
+max-skew 40
+max-drift-ppm 200000
+max-steps 50000
+at 45 partition 2
+at 70 heal
+at 90 crash 0
+at 120 restart 0
+at 0 request 0 put 0 1
+at 10 request 1 put 1 2
+at 60 request 0 put 2 3
+at 140 request 2 put 3 4
