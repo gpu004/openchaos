@@ -39,6 +39,13 @@ estimated cycles grew by more than `--threshold` percent (default 1):
 cargo run -p openchaos-bench -- compare target/bench-base/report.json target/bench-head/report.json
 ```
 
+## Divan benchmarks
+
+`benches/sim.rs` holds Divan benchmarks of `SimWorld`, `Scenario::replay` and
+`Trace`, built with `codspeed-divan-compat`. The `codspeed` workflow uploads
+their results to [CodSpeed](https://app.codspeed.io/gpu004/openchaos) on every
+pull request. `cargo bench -p openchaos-bench --bench sim` runs them locally.
+
 ## Metrics
 
 Callgrind simulates a 32 KiB 8-way I1 and D1 cache and an 8 MiB 16-way LL
