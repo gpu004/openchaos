@@ -23,6 +23,57 @@ const VALGRIND_ARGS: &[&str] = &[
     "--dump-line=no",
 ];
 
+const DETERMINISTIC_RNG: &str = "--deterministic-rng=yes";
+
+const FIRST_DETERMINISTIC_RNG_BUILD: CodspeedBuild = CodspeedBuild {
+    upstream: (3, 26, 0),
+    iteration: 11,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct CodspeedBuild {
+    upstream: (u32, u32, u32),
+    iteration: u32,
+}
+
+impl CodspeedBuild {
+    fn parse(version: &str) -> Option<Self> {
+        let version = version.trim();
+        let version = version.strip_prefix("valgrind-").unwrap_or(version);
+        let (upstream, iteration) = version.split_once(".codspeed")?;
+        let mut parts = upstream.split('.').map(str::parse::<u32>);
+        let upstream = (
+            parts.next()?.ok()?,
+            parts.next()?.ok()?,
+            parts.next()?.ok()?,
+        );
+        if parts.next().is_some() {
+            return None;
+        }
+        let iteration = if iteration.is_empty() {
+            0
+        } else {
+            iteration.parse().ok()?
+        };
+        Some(Self {
+            upstream,
+            iteration,
+        })
+    }
+}
+
+fn supports_deterministic_rng(version: &str) -> bool {
+    CodspeedBuild::parse(version).is_some_and(|build| build >= FIRST_DETERMINISTIC_RNG_BUILD)
+}
+
+fn valgrind_args(version: &str) -> Vec<&'static str> {
+    let mut args = VALGRIND_ARGS.to_vec();
+    if supports_deterministic_rng(version) {
+        args.push(DETERMINISTIC_RNG);
+    }
+    args
+}
+
 /// `valgrind --version`.
 ///
 /// # Errors
@@ -41,7 +92,8 @@ pub fn valgrind_version() -> Result<String> {
 /// [`crate::bench()`] from every traced process.
 ///
 /// Profiles and Valgrind logs go to `out_dir`; files left there by a previous
-/// run are deleted first.
+/// run are deleted first. On a valgrind-codspeed build that supports it, the
+/// program's randomness comes from a fixed seed (`--deterministic-rng=yes`).
 ///
 /// # Errors
 ///
@@ -62,7 +114,7 @@ pub fn measure(command: &[OsString], out_dir: &Path) -> Result<Report> {
         .arg(std::env::consts::ARCH)
         .arg("--addr-no-randomize")
         .arg("valgrind")
-        .args(VALGRIND_ARGS)
+        .args(valgrind_args(&valgrind))
         .arg(format!(
             "--callgrind-out-file={}",
             out_dir.join("%p.out").display()
@@ -109,4 +161,50 @@ fn files_with_extension(dir: &Path, extension: &str) -> Result<Vec<PathBuf>> {
     }
     files.sort();
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{valgrind_args, CodspeedBuild, DETERMINISTIC_RNG};
+
+    #[test]
+    fn parses_codspeed_builds() {
+        assert_eq!(
+            CodspeedBuild::parse("valgrind-3.26.0.codspeed14"),
+            Some(CodspeedBuild {
+                upstream: (3, 26, 0),
+                iteration: 14
+            })
+        );
+        assert_eq!(
+            CodspeedBuild::parse("3.25.1.codspeed"),
+            Some(CodspeedBuild {
+                upstream: (3, 25, 1),
+                iteration: 0
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_upstream_and_malformed_versions() {
+        for version in [
+            "valgrind-3.26.0",
+            "valgrind-3.26.codspeed14",
+            "valgrind-3.26.0.1.codspeed14",
+            "valgrind-3.26.0.codspeedx",
+        ] {
+            assert_eq!(CodspeedBuild::parse(version), None, "{version}");
+        }
+    }
+
+    #[test]
+    fn deterministic_rng_only_on_builds_that_have_it() {
+        let enabled = |version| valgrind_args(version).contains(&DETERMINISTIC_RNG);
+        assert!(!enabled("valgrind-3.26.0"));
+        assert!(!enabled("valgrind-3.26.0.codspeed10"));
+        assert!(!enabled("valgrind-3.25.1.codspeed"));
+        assert!(enabled("valgrind-3.26.0.codspeed11"));
+        assert!(enabled("valgrind-3.26.0.codspeed14"));
+        assert!(enabled("valgrind-3.27.0.codspeed1"));
+    }
 }

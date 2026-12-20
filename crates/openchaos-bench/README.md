@@ -64,12 +64,20 @@ neither, and upstream callgrind counts the same instructions. The report
 records `valgrind --version`, and `compare` warns when the two reports come
 from different versions.
 
+If `valgrind` is valgrind-codspeed 3.26.0.codspeed11 or later, the runner
+also passes `--deterministic-rng=yes`, as CodSpeed does on every run. The
+program then gets `AT_RANDOM`, `getrandom()`, `/dev/urandom` and hardware RNG
+instructions from a fixed seed, so code that seeds a hasher or allocator from
+the OS executes the same instructions on every run. Upstream Valgrind rejects
+the option, so the runner leaves it out there.
+
 ## Kept from CodSpeed
 
 - The callgrind arguments: cache geometry, `--instr-atstart=no` so only marked
   regions count, `--trace-children=yes`, `--combine-dumps=yes`, and one
   profile and log file per process.
 - `setarch --addr-no-randomize`, which disables ASLR for the benchmark.
+- `--deterministic-rng=yes` on valgrind-codspeed builds that have it.
 - The instrument-hooks marker sequence: zero stats, start instrumentation, run,
   stop instrumentation, dump stats named after the benchmark.
 
