@@ -21,7 +21,9 @@ differently a second time. The `same_seed_*` and
 Hegel finds `hegel.toml` by walking up from the test process's working
 directory. `cargo test` starts in `lang/rust`, so it finds the file at the
 workspace root. A runner that starts tests elsewhere must set `HEGEL_CONFIG`
-to the file's path, or the strictness falls back to Hegel's default.
+to the file's path. Otherwise the strictness falls back to Hegel's default, and
+`replicated_acks_survive_crashes_and_partitions` fails with an unknown-profile
+error.
 
 A setting in `#[hegel::test(...)]` wins over `HEGEL_TEST_CASES` and the other
 `HEGEL_*` variables. A test that needs a larger default budget and should still
