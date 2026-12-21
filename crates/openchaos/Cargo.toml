@@ -1,0 +1,29 @@
+[package]
+name = "openchaos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Finds the shortest sequence of crashes and network cuts that breaks your tokio code"
+readme = "README.md"
+keywords = ["testing", "simulation", "tokio", "turmoil", "deterministic"]
+categories = ["development-tools::testing"]
+
+[dependencies]
+libc = "0.2"
+rand = { version = "0.9", features = ["small_rng"] }
+turmoil = { version = "0.7.2", features = ["unstable-fs"] }
+
+[dev-dependencies]
+futures = "0.3"
+openraft = { version = "=0.10.0-alpha.37", features = ["serde", "type-alias"] }
+openraft-macros = "=0.10.0-alpha.37"
+openraft-rt = "=0.10.0-alpha.37"
+openraft-rt-tokio = "=0.10.0-alpha.37"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "time"] }
+
+[lints]
+workspace = true

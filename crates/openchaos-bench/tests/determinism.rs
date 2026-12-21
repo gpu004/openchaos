@@ -1,4 +1,4 @@
-//! Runs the `sim_events` example under callgrind twice and expects identical counts.
+//! Runs the `sim_runs` example under callgrind twice and expects identical counts.
 
 use anyhow::{Context, Result, ensure};
 use openchaos_bench::{Report, valgrind_version};
@@ -11,7 +11,7 @@ fn example() -> Result<PathBuf> {
     let profile_dir = Path::new(CLI)
         .parent()
         .context("openchaos-bench binary has no target profile directory")?;
-    Ok(profile_dir.join("examples").join("sim_events"))
+    Ok(profile_dir.join("examples").join("sim_runs"))
 }
 
 fn run(out_dir: &Path) -> Result<Report> {
@@ -29,21 +29,24 @@ fn run(out_dir: &Path) -> Result<Report> {
 
 #[test]
 #[ignore = "needs valgrind; CI runs it with --ignored"]
-fn sim_world_counts_repeat_exactly() -> Result<()> {
+fn simulated_run_counts_repeat_exactly() -> Result<()> {
     valgrind_version()?;
     ensure!(
         example()?.exists(),
-        "build the example first: cargo build -p openchaos-bench --example sim_events"
+        "build the example first: cargo build -p openchaos-bench --example sim_runs"
     );
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let first = run(&tmp.join("determinism-1"))?;
     let second = run(&tmp.join("determinism-2"))?;
 
     let names: Vec<_> = first.benchmarks.keys().cloned().collect();
-    assert_eq!(names, ["sim_world/10000_events", "sim_world/1000_events"]);
-    let small = first.benchmarks["sim_world/1000_events"].instructions;
-    let large = first.benchmarks["sim_world/10000_events"].instructions;
-    assert!(small > 0 && large > small);
+    assert_eq!(names, ["run/30_requests", "run/idle_1s"]);
+    assert!(
+        first
+            .benchmarks
+            .values()
+            .all(|counts| counts.instructions > 0)
+    );
     assert_eq!(first.benchmarks, second.benchmarks);
     Ok(())
 }

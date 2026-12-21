@@ -1,12 +1,11 @@
 openchaos NOTICE
 ================
 
-This project adapts API shapes and concepts from:
+This project uses or adapts:
 
-- Hegel (https://hegel.dev/) — MIT License — property-based testing protocol
-  and per-language clients. openchaos does not vendor libhegel or hegel-core
-  inside openchaos-core.
-- CodSpeed (https://github.com/CodSpeedHQ/codspeed) — Apache-2.0 —
+- turmoil (https://github.com/tokio-rs/turmoil), MIT License, as a dependency:
+  it simulates the network, the disk and the clock.
+- CodSpeed (https://github.com/CodSpeedHQ/codspeed), Apache-2.0:
   crates/openchaos-bench contains code derived from the CodSpeed runner and
   instrument-hooks; see crates/openchaos-bench/NOTICE.
 

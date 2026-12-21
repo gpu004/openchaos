@@ -9,7 +9,7 @@ Read the whole diff against main and every file it touches. Look for a change of
 
 Flag these, most serious first:
 
-1. **Wrong owner.** Event order and time belong in `crates/openchaos-core/src/sim`, nodes and faults in `crates/openchaos-core/src/dst`, and Hegel in `lang/*`.
+1. **Wrong owner.** What a fault is, how it is drawn and how it shrinks belong in `crates/openchaos/src/plan.rs`. Turmoil belongs in `run.rs`. Property-testing libraries never belong in `crates/openchaos`.
 2. **Two sources of truth.** The same fact is stored, or the same rule written, in two places.
 3. **Half-applied state.** An early return or error leaves some fields updated and others not.
 4. **Bolted-on branches.** A special case, flag or `Option` parameter changes an unrelated flow. Prefer an enum or a separate type.

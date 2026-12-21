@@ -16,15 +16,15 @@ Install Valgrind (`sudo apt-get install valgrind`), then mark the code to
 measure:
 
 ```rust
-let delivered = openchaos_bench::bench(c"sim_world/10000_events", || run_events(10_000));
+openchaos_bench::bench(c"run/idle_1s", || plan.check(&hosts, build));
 ```
 
 Outside Valgrind, `bench` only calls the closure. Run the program under the
 runner:
 
 ```bash
-cargo build --release --example sim_events -p openchaos-bench
-cargo run -p openchaos-bench -- run --out-dir target/bench-head -- target/release/examples/sim_events
+cargo build --release --example sim_runs -p openchaos-bench
+cargo run -p openchaos-bench -- run --out-dir target/bench-head -- target/release/examples/sim_runs
 ```
 
 `run` prints a table and writes `<out-dir>/report.json` with, per benchmark,
@@ -41,8 +41,9 @@ cargo run -p openchaos-bench -- compare target/bench-base/report.json target/ben
 
 ## Divan benchmarks
 
-`benches/sim.rs` holds Divan benchmarks of `SimWorld`, `Scenario::replay` and
-`Trace`, built with `codspeed-divan-compat`. The `codspeed` workflow uploads
+`benches/sim.rs` holds Divan benchmarks of what a user waits for: one run
+(`run`), a search that passes and a search that fails and shrinks (`search`).
+They are built with `codspeed-divan-compat`. The `codspeed` workflow uploads
 their results to [CodSpeed](https://app.codspeed.io/gpu004/openchaos) on every
 pull request. `cargo bench -p openchaos-bench --bench sim` runs them locally.
 
