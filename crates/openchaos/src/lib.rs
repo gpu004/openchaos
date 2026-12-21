@@ -8,7 +8,7 @@ compile_error!(
      [build]\nrustflags = [\"--cfg\", \"tokio_unstable\"]\n"
 );
 
-mod entropy;
+mod os;
 mod plan;
 mod run;
 

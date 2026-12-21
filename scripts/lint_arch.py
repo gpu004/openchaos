@@ -143,7 +143,7 @@ def check_comments(path, text, code):
 
 
 def check_sources(core_src):
-    unsafe_allowed = (BENCH_HOOKS, f"{core_src}entropy.rs")
+    unsafe_allowed = (BENCH_HOOKS, f"{core_src}os.rs")
     texts = {path: read(path) for path in tracked_and_new_files("*.rs")}
     codes = {p: COMMENT_OR_LITERAL.sub(blank, text) for p, text in texts.items()}
     core_types = non_empty(
