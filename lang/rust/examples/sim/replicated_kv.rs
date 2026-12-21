@@ -1,8 +1,3 @@
-//! A 3-node replicated KV store. Node 0 leads, nodes 1 and 2 follow. The leader keeps its
-//! log in memory and rebuilds it from the followers after a crash, so a write is safe once
-//! one follower has it. Followers forward client writes to the leader,
-//! which replicates in batches every 20 ticks. `Ack::Early` acknowledges writes before that and loses them.
-
 use core::fmt;
 use core::str::FromStr;
 use openchaos::{Cluster, Ctx, Node, NodeId, Settled};
@@ -10,7 +5,7 @@ use std::collections::BTreeMap;
 
 const LEADER: NodeId = NodeId::new(0);
 const FOLLOWERS: [NodeId; 2] = [NodeId::new(1), NodeId::new(2)];
-const BATCH: u64 = 20;
+const BATCH_INTERVAL_TICKS: u64 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Put {
@@ -59,8 +54,8 @@ impl From<Put> for Msg {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Ack {
-    Early,
-    Replicated,
+    BeforeReplication,
+    AfterFollowerStores,
 }
 
 #[derive(Debug)]
@@ -112,8 +107,8 @@ impl Leader {
         };
         self.log.push(Write { id, put });
         match self.ack {
-            Ack::Early => self.acked.push(id),
-            Ack::Replicated => self.pending.push(id),
+            Ack::BeforeReplication => self.acked.push(id),
+            Ack::AfterFollowerStores => self.pending.push(id),
         }
         self.arm(ctx);
     }
@@ -134,7 +129,7 @@ impl Leader {
     fn arm(&mut self, ctx: &mut Ctx<'_, Msg>) {
         if !self.ticking {
             self.ticking = true;
-            ctx.set_timer(BATCH, 0);
+            ctx.set_timer(BATCH_INTERVAL_TICKS, 0);
         }
     }
 
@@ -313,7 +308,6 @@ impl FromStr for Put {
     }
 }
 
-/// Final state on one line. It shows payload changes, which the trace leaves out.
 impl fmt::Display for Replica {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let log = match self {

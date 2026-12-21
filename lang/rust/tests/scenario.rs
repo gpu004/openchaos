@@ -1,5 +1,3 @@
-//! What [`Scenario::check`] accepts, rejects and reports.
-
 use core::any::Any;
 use core::panic::AssertUnwindSafe;
 use hegel::TestCase;

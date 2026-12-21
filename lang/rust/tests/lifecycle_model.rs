@@ -1,6 +1,3 @@
-//! A small model of nodes, timers and in-flight messages, checked against what [`Cluster`]
-//! traced and what its nodes saw.
-
 use hegel::TestCase;
 use hegel::generators as gs;
 use openchaos::{

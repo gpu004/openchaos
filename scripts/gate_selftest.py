@@ -1,8 +1,3 @@
-"""Plants one violation at a time in a temp copy of the repo and requires the gate to reject it.
-
-Usage: gate_selftest.py [arch|clippy]. With no argument both parts run.
-"""
-
 import json
 import os
 import shutil
@@ -15,13 +10,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENV = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
 
-CLIPPY_COPY = ROOT / "target/gate-selftest"
+CARGO_REUSABLE_COPY = ROOT / "target/gate-selftest"
 
 CORE = "crates/openchaos-core/src/sim/clock.rs"
 CORE_MANIFEST = "crates/openchaos-core/Cargo.toml"
 LANG = "lang/rust/src/bind.rs"
 LANG_MANIFEST = "lang/rust/Cargo.toml"
 
+MUST_PASS = None
 COMMENT = "Comment in Rust source"
 DEPENDENCY = "is not on the allowlist"
 PRIVATE_DOC = "not public"
@@ -149,7 +145,6 @@ def replace(copy, path, old, new):
 
 
 def arch_case(name, expected, plant, cwd=".", broken_tool=None):
-    """Passes when lint-arch exits nonzero with `expected`, or exits 0 when `expected` is None."""
     with tempfile.TemporaryDirectory() as directory:
         copy = copy_repo(Path(directory, "repo"))
         plant(copy)
@@ -161,7 +156,7 @@ def arch_case(name, expected, plant, cwd=".", broken_tool=None):
             tool.chmod(0o755)
             env = {**ENV, "PATH": f"{tool.parent}:{ENV['PATH']}"}
         result = run(["sh", str(copy / "scripts/lint-arch.sh")], copy / cwd, env)
-    if expected is None:
+    if expected is MUST_PASS:
         return name, result.returncode == 0, result.stdout
     return name, result.returncode != 0 and expected in result.stdout, result.stdout
 
@@ -174,8 +169,8 @@ def rename_core(copy):
 
 
 def arch_cases():
-    yield "control", None, lambda copy: None
-    yield "control with lookalikes", None, lambda copy: append(copy, CORE, ALLOWED)
+    yield "control", MUST_PASS, lambda copy: None
+    yield "control with lookalikes", MUST_PASS, lambda copy: append(copy, CORE, ALLOWED)
     for name, path, text, expected in ARCH_PLANTS:
         yield name, expected, lambda copy, path=path, text=text: append(copy, path, text)
     yield "crate without [lints]", "does not inherit", lambda copy: replace(
@@ -196,12 +191,8 @@ def arch():
 
 
 def clippy_codes(crate, plants):
-    """Compiles each plant on its own line of a new module and returns the error codes by line.
-
-    The copy has a fixed path under target/ so repeated runs reuse its build artifacts.
-    """
-    shutil.rmtree(CLIPPY_COPY, ignore_errors=True)
-    copy = copy_repo(CLIPPY_COPY)
+    shutil.rmtree(CARGO_REUSABLE_COPY, ignore_errors=True)
+    copy = copy_repo(CARGO_REUSABLE_COPY)
     body = "\n".join(f"pub mod p{i} {{ {plant} }}" for i, plant in enumerate(plants))
     append(copy, f"{crate}/src/lib.rs", "pub mod plant;")
     (copy / crate / "src/plant.rs").write_text(f"{body}\n", encoding="utf-8")

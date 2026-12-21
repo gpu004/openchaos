@@ -1,8 +1,3 @@
-"""Architecture rules that clippy cannot express.
-
-Every tool error, missing path or empty file list raises, so a broken check exits nonzero.
-"""
-
 import json
 import re
 import subprocess
@@ -54,8 +49,7 @@ def read(path):
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def files(*patterns):
-    """Tracked and new files, so a check sees a file before `git add` does."""
+def tracked_and_new_files(*patterns):
     listed = output_of(
         "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *patterns
     )
@@ -71,18 +65,23 @@ def blank(match):
     return re.sub(r"[^\n]", " ", match.group())
 
 
-def check_manifests():
-    """Returns the source directory of the core crate."""
+def packages_by_manifest():
     metadata = json.loads(
         output_of("cargo", "metadata", "--no-deps", "--format-version", "1")
     )
-    packages = {
+    return {
         Path(p["manifest_path"]).relative_to(ROOT).as_posix(): p
         for p in metadata["packages"]
     }
-    core = non_empty(
+
+
+def core_manifest(packages):
+    return non_empty(
         [m for m, p in packages.items() if p["name"] == "openchaos-core"], "core crate"
     )[0]
+
+
+def check_manifests(packages, core):
     non_empty([m for m in packages if m.startswith("lang/")], "lang/* crate")
     for manifest, package in packages.items():
         if "\n[lints]\nworkspace = true\n" not in read(manifest):
@@ -106,7 +105,6 @@ def check_manifests():
                     f"Dependency `{dependency['name']}` is not on the allowlist.",
                     "Core has no dependencies; lang/* draws randomness from Hegel and SimRng only.",
                 )
-    return core.replace("Cargo.toml", "src/")
 
 
 def check_comments(path, text, code):
@@ -139,7 +137,7 @@ def check_comments(path, text, code):
 
 
 def check_sources(core_src):
-    texts = {path: read(path) for path in files("*.rs")}
+    texts = {path: read(path) for path in tracked_and_new_files("*.rs")}
     codes = {p: COMMENT_OR_LITERAL.sub(blank, text) for p, text in texts.items()}
     core_types = non_empty(
         {
@@ -188,7 +186,7 @@ def check_sources(core_src):
 
 
 def check_workflows():
-    for workflow in files(".github/workflows/*.yml", ".github/workflows/*.yaml"):
+    for workflow in tracked_and_new_files(".github/workflows/*.yml", ".github/workflows/*.yaml"):
         for number, line in enumerate(read(workflow).splitlines(), 1):
             uses = re.match(r"\s*(?:- )?uses:\s*(.*)", line)
             if uses and not PINNED_ACTION.fullmatch(uses.group(1)):
@@ -201,7 +199,7 @@ def check_workflows():
 
 
 def check_typography():
-    for path in files("*.md", "*.rs", "*.toml"):
+    for path in tracked_and_new_files("*.md", "*.rs", "*.toml"):
         for number, line in enumerate(read(path).splitlines(), 1):
             if TYPOGRAPHY.search(line):
                 report(
@@ -212,7 +210,10 @@ def check_typography():
                 )
 
 
-check_sources(check_manifests())
+packages = packages_by_manifest()
+core = core_manifest(packages)
+check_manifests(packages, core)
+check_sources(core.replace("Cargo.toml", "src/"))
 check_workflows()
 check_typography()
 if violations:

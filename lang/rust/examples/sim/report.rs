@@ -1,5 +1,3 @@
-//! Runs a scenario on a named model and renders the result as text.
-
 use crate::replicated_kv::{Ack, Put, no_acked_write_lost, replicas};
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
@@ -28,8 +26,8 @@ pub(crate) enum Verdict {
 pub(crate) fn run(model: Model, text: &str) -> Result<(Verdict, String)> {
     let scenario: Scenario<Put> = text.parse()?;
     let ack = match model {
-        Model::Kv => Ack::Replicated,
-        Model::KvEarly => Ack::Early,
+        Model::Kv => Ack::AfterFollowerStores,
+        Model::KvEarly => Ack::BeforeReplication,
     };
     let (cluster, settled) = scenario.replay(replicas(ack));
     let ids: Vec<NodeId> = cluster.ids().collect();
