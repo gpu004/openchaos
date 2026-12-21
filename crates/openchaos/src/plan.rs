@@ -3,6 +3,7 @@ use core::fmt;
 use core::time::Duration;
 use rand::rngs::SmallRng;
 use rand::{Rng, SeedableRng};
+use std::collections::BTreeSet;
 
 const MAX_FAULTS: u64 = 6;
 const LAST_FAULT_MS: u64 = 3_000;
@@ -14,7 +15,7 @@ const SEEDS_TRIED_WITHOUT_A_FAULT: u64 = 32;
 pub const CALM: Duration = Duration::from_millis(LAST_FAULT_MS + LONGEST_FAULT_MS);
 
 /// Everything that decides a run. Equal plans give equal runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Plan {
     /// Seeds message delays, task order, `rand` and `HashMap`.
     pub seed: u64,
@@ -24,7 +25,7 @@ pub struct Plan {
 }
 
 /// Something that breaks at `at_ms` and is repaired `for_ms` later.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Fault {
     pub at_ms: u64,
     pub for_ms: u64,
@@ -32,7 +33,7 @@ pub struct Fault {
 }
 
 /// Numbers are positions in the host list given to [`check`](crate::check).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     /// The host stops. Its memory and every write it had not synced are gone.
     Crash(usize),
@@ -68,10 +69,16 @@ impl Plan {
     /// Makes the plan smaller for as long as it still `fails`.
     #[must_use]
     pub fn shrink(mut self, fails: impl Fn(&Self) -> bool + Sync) -> Self {
-        while let Some(smaller) = first_failing(self.smaller().into_iter(), &fails) {
+        let mut passed = BTreeSet::new();
+        loop {
+            let mut untried = self.smaller();
+            untried.retain(|plan| !passed.contains(plan));
+            let Some(smaller) = first_failing(untried.iter().cloned(), &fails) else {
+                return self;
+            };
+            passed.extend(untried.into_iter().take_while(|plan| *plan != smaller));
             self = smaller;
         }
-        self
     }
 
     /// Simpler plans to try, the biggest steps first. Every change reshuffles the messages, so a
