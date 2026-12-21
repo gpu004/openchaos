@@ -39,6 +39,9 @@ pub enum Kind {
     Crash(usize),
     /// These hosts cannot reach the other hosts. Clients still reach everyone.
     Cut(Vec<usize>),
+    /// The other hosts stop hearing these hosts, which still hear everyone. Clients still reach
+    /// everyone and get answers.
+    Mute(Vec<usize>),
 }
 
 impl Plan {
@@ -131,16 +134,25 @@ impl Kind {
             let at = below(choose, left.len());
             left.remove(at)
         };
-        if hosts == 1 || choose(1) == 0 {
-            Self::Crash(take(choose))
-        } else {
-            let size = 1 + below(choose, hosts / 2);
-            Self::Cut((0..size).map(|_| take(choose)).collect())
+        match if hosts == 1 { 0 } else { choose(3) } {
+            0 | 1 => Self::Crash(take(choose)),
+            2 => {
+                let size = 1 + below(choose, hosts / 2);
+                Self::Cut((0..size).map(|_| take(choose)).collect())
+            }
+            _ => {
+                let size = 1 + below(choose, hosts - 1);
+                Self::Mute((0..size).map(|_| take(choose)).collect())
+            }
         }
     }
 
-    pub(crate) fn separates(&self, a: usize, b: usize) -> bool {
-        matches!(self, Self::Cut(side) if side.contains(&a) != side.contains(&b))
+    pub(crate) fn blocks(&self, from: usize, to: usize) -> bool {
+        match self {
+            Self::Crash(_) => false,
+            Self::Cut(side) => side.contains(&from) != side.contains(&to),
+            Self::Mute(side) => side.contains(&from) && !side.contains(&to),
+        }
     }
 }
 
@@ -183,12 +195,12 @@ impl fmt::Display for Plan {
 
 impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Crash(host) => write!(f, "Crash({host})"),
-            Self::Cut(side) => {
-                let side: Vec<String> = side.iter().map(usize::to_string).collect();
-                write!(f, "Cut(vec![{}])", side.join(", "))
-            }
-        }
+        let (name, side) = match self {
+            Self::Crash(host) => return write!(f, "Crash({host})"),
+            Self::Cut(side) => ("Cut", side),
+            Self::Mute(side) => ("Mute", side),
+        };
+        let side: Vec<String> = side.iter().map(usize::to_string).collect();
+        write!(f, "{name}(vec![{}])", side.join(", "))
     }
 }

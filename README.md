@@ -93,6 +93,7 @@ Your servers need four things:
    `#[cfg(test)]`.
 2. Tokio's tasks and timers. openchaos can't control real threads or `std::thread::sleep`.
 3. A timeout on every request. During a cut, an open connection goes silent and a new one is refused.
+   While a server is muted, a request can arrive although its answer never does.
 4. A synced folder. A new file is lost in a crash until its folder is synced too, as on a real disk.
    In tests, call `openchaos::turmoil::fs::shim::std::fs::sync_dir`.
 
@@ -104,6 +105,8 @@ calls they use. Every run starts on 1 January 2026, and its clock moves in steps
 - **Crash.** The server stops and later starts again. It loses its memory and every write it did
   not sync to disk.
 - **Cut.** Some servers can't reach the others for a while. Clients still reach all of them.
+- **Mute.** Some servers still receive messages from the others, but nothing they send arrives.
+  Clients still reach all of them and get their answers.
 - **Delay.** Messages take 1 to 100 ms, so messages on different connections can overtake each
   other.
 
@@ -115,8 +118,8 @@ macOS.
 
 The first argument of `check` is the number of runs. Run 1 always has the same faults, and so does
 run 2, so a test never passes or fails by luck. A passing test is not proof. In 40 searches with
-different faults, 100 runs found the openraft bug 36 times and 223 runs found it every time. The
-search used a median of 24 runs, and shrinking took 125 more.
+different faults, 100 runs found the openraft bug 36 times and 186 runs found it every time. The
+search used a median of 27 runs, and shrinking took 93 more.
 
 ## Use it with a property-testing library
 

@@ -183,19 +183,33 @@ fn apply(sim: &mut Sim<'_>, hosts: &[&str], before: &[&Kind], active: &[&Kind]) 
             None => {}
         }
         for (peer, &other) in hosts.iter().enumerate().skip(host + 1) {
-            match changed(&|kind| kind.separates(host, peer)) {
-                Some(true) => {
+            let there = changed(&|kind| kind.blocks(host, peer));
+            let back = changed(&|kind| kind.blocks(peer, host));
+            let lines = [
+                relink(sim, name, other, there),
+                relink(sim, other, name, back),
+            ];
+            match (there, back) {
+                (Some(true), Some(true)) => {
                     record(now, &format_args!("{name} and {other} lose contact"));
-                    sim.partition(name, other);
                 }
-                Some(false) => {
+                (Some(false), Some(false)) => {
                     record(now, &format_args!("{name} and {other} reconnect"));
-                    sim.repair(name, other);
                 }
-                None => {}
+                _ => lines.iter().flatten().for_each(|line| record(now, line)),
             }
         }
     }
+}
+
+fn relink(sim: &Sim<'_>, from: &str, to: &str, blocked: Option<bool>) -> Option<String> {
+    Some(if blocked? {
+        sim.partition_oneway(from, to);
+        format!("{to} stops hearing {from}")
+    } else {
+        sim.repair_oneway(from, to);
+        format!("{to} hears {from} again")
+    })
 }
 
 fn catch_panics_quietly() {
