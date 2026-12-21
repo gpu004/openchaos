@@ -1,9 +1,7 @@
-# typos skips hidden folders by default, which would leave .agents, .githooks and .github unchecked.
 [files]
 ignore-hidden = false
 extend-exclude = [".git", "typos.toml"]
 
-# Filler words. The value is the replacement; an empty value means delete or rewrite.
 [default.extend-words]
 additionally = "also"
 bedrock = ""

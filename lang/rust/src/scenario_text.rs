@@ -1,5 +1,3 @@
-//! Line-based text form of a [`Scenario`], so a failing run can be saved and replayed.
-
 use core::fmt;
 use core::str::FromStr;
 use std::collections::BTreeSet;

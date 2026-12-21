@@ -1,5 +1,3 @@
-//! The saved traces in `tests/golden` still hold, and each way a run can end is told apart.
-
 #[path = "../examples/sim/replicated_kv.rs"]
 mod replicated_kv;
 #[path = "../examples/sim/report.rs"]

@@ -1,5 +1,3 @@
-//! Hegel properties of the replicated KV store in `examples/sim/replicated_kv.rs`.
-
 #[path = "../examples/sim/replicated_kv.rs"]
 mod replicated_kv;
 
@@ -19,20 +17,20 @@ fn draw_scenario(tc: &TestCase) -> Scenario<Put> {
 
 #[hegel::test(profile = "thorough")]
 fn replicated_acks_survive_crashes_and_partitions(tc: TestCase) {
-    draw_scenario(&tc).check(replicas(Ack::Replicated), no_acked_write_lost);
+    draw_scenario(&tc).check(replicas(Ack::AfterFollowerStores), no_acked_write_lost);
 }
 
 #[hegel::test(test_cases = 1000)]
 #[should_panic(expected = "property failed: acknowledged write")]
 fn early_acks_lose_writes(tc: TestCase) {
-    draw_scenario(&tc).check(replicas(Ack::Early), no_acked_write_lost);
+    draw_scenario(&tc).check(replicas(Ack::BeforeReplication), no_acked_write_lost);
 }
 
 #[hegel::test]
 fn replay_reproduces_the_trace_hash(tc: TestCase) {
     let scenario = draw_scenario(&tc);
     let run = |scenario: &Scenario<Put>| {
-        let (cluster, settled) = scenario.replay(replicas(Ack::Replicated));
+        let (cluster, settled) = scenario.replay(replicas(Ack::AfterFollowerStores));
         (cluster.trace().hash(), settled)
     };
     assert_eq!(run(&scenario), run(&scenario.clone()));

@@ -1,8 +1,3 @@
-//! Divan benchmarks of the simulator hot paths: the `SimWorld` event loop, a whole
-//! `Scenario::replay` of a replicated cluster under network, clock and node faults, and
-//! hashing and printing the resulting `Trace`. The `codspeed` workflow measures them on
-//! every pull request; `cargo bench -p openchaos-bench --bench sim` runs them locally.
-
 use divan::Bencher;
 use openchaos::{Request, Scenario, Settled, Unsettled};
 use openchaos_core::{

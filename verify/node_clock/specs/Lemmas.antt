@@ -1,5 +1,3 @@
--- The arithmetic of a skewed, drifting clock. `rate` is in parts per million, so a natural number above zero.
-
 from Prim.Native.Nat use max, min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.node_clock.specs use Earliest, latest, ppm, reading, saturated
 from RattleIntegers.Integer use
@@ -11,8 +9,6 @@ from std.Bool use cond, ◌||◌
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Path use refl, ◌≡◌
 
--- ---- Natural numbers
-
 at_most_quotient : (n x k : ℕ) → 0 < k → (n ≤ x / k) ↔ (n * k ≤ x)
 at_most_quotient n x k positive =
     let it = div-lt_iff_lt-mul {k = k} {x = x} {y = n} positive in
@@ -23,7 +19,6 @@ at_most_quotient n x k positive =
       λ holds. elim split' [ inl lt ↦ (let below = it.0 lt in absurd omega) | inr ge ↦ ge ],
     )
 
--- The least global time at which a clock with no skew has made `n` ticks.
 abbrev pub rounded_up : (n rate : ℕ) → ℕ
 rounded_up n rate = (n * ppm + rate - 1) / rate
 
@@ -35,21 +30,16 @@ at_least_rounded n rate g positive =
       λ holds. let above = it.1 omega in omega,
     )
 
--- Rounding up is the left adjoint of rounding down.
 pub adjunction : (n rate g : ℕ) → 0 < rate → (rounded_up n rate ≤ g) ↔ (n ≤ g * rate / ppm)
 adjunction n rate g positive =
     let up = at_least_rounded n rate g positive in
     let down = at_most_quotient n (g * rate) ppm omega in
     (λ holds. down.1 (up.0 holds), λ holds. up.1 (down.0 holds))
 
--- ---- The clock
-
--- How many ticks a clock with no skew has to make, for this one to read `target`.
 abbrev pub ticks_needed : (skew : ℤ) (target : ℕ) → ℕ
 ticks_needed (pos s) target = target - s
 ticks_needed (negsuc s) target = target + suc s
 
--- The earliest time, if `u64` had no end.
 abbrev pub unbounded : (skew : ℤ) (rate target : ℕ) → ℕ
 unbounded skew rate zero = 0
 unbounded skew rate (suc t) = rounded_up (ticks_needed skew (suc t)) rate
@@ -65,7 +55,6 @@ reads_by_ticks (negsuc s) rate t g fits =
     let part = positive_part-difference (g * rate / ppm) (suc s) in
     (λ holds. omega, λ holds. omega)
 
--- The main fact: a clock reads `target` from this time on, and not before.
 pub reads_from : (skew : ℤ) (rate target g : ℕ) → 0 < rate → target ≤ latest
     → (target ≤ reading skew (pos rate) g) ↔ (unbounded skew rate target ≤ g)
 reads_from skew rate zero g positive fits = (λ _. omega, λ _. omega)
@@ -86,8 +75,6 @@ reading_monotone skew rate a b positive ordered =
           (reading_at_most_latest skew (pos rate) a) in
     let from_a = at_a.0 omega in
     at_b.1 omega
-
--- ---- What the code computes, step by step as in `global_at`
 
 abbrev pub computed : (skew : ℤ) (rate target now : ℕ) → ℕ
 computed skew rate target now =
@@ -128,7 +115,6 @@ computed_is_earliest skew rate target now positive fits in_range =
         ];
     }
 
--- `global_at` reaches its target exactly when the last global time does.
 pub reaches_iff_possible : (skew : ℤ) (rate target now : ℕ)
     → 0 < rate
     → target ≤ latest
@@ -140,7 +126,6 @@ reaches_iff_possible skew rate target now positive fits in_range =
     let later = reading_monotone skew rate (computed skew rate target now) latest positive omega in
     (λ reached. omega, (computed_is_earliest skew rate target now positive fits in_range).reaches)
 
--- So `Earliest` is a complete specification: it leaves the code no choice.
 pub earliest_unique : (skew : ℤ) (rate target now a b : ℕ)
     → a ≤ latest
     → b ≤ latest
@@ -157,9 +142,6 @@ earliest_unique skew rate target now a b a_fits b_fits of_a of_b =
       | inr gt ↦ (let at_a = of_a.otherwise gt in let at_b = of_b.otherwise gt in omega)
     ]
 
--- ---- Counterexamples to the stronger claims that one might expect
-
--- "The clock reads the target at the time that `global_at` gives" is false at the slowest rate.
 pub target_out_of_reach :
     computed (pos 0) 1 18446744073710 0 ≡ latest × (reading (pos 0) (pos 1) latest ≡ 18446744073709)
 target_out_of_reach = (refl, refl)
@@ -169,13 +151,10 @@ pub not_always_reached :
 not_always_reached claim =
     let reached : 18446744073710 ≤ 18446744073709 = claim 18446744073710 omega in absurd omega
 
--- "A timer with a delay fires later" is false once the node's clock has stopped at its last tick.
 pub no_delay_at_the_end :
     (reading (pos 0) (pos 1999999) 9223382036854775807 ≡ latest)
     × (computed (pos 0) 1999999 latest 9223382036854775807 ≡ 9223382036854775807)
 no_delay_at_the_end = (refl, refl)
-
--- ---- No step overflows an `i128`
 
 pub product_fits : (g rate : ℕ) → g ≤ latest → rate < 2000000 → g * rate < 2 ^ 85
 product_fits g rate g_fits rate_fits =

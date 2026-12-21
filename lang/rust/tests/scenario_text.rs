@@ -1,5 +1,3 @@
-//! The text form of [`Scenario`] reads back as written, and rejects everything else.
-
 use hegel::TestCase;
 use hegel::generators as gs;
 use openchaos::{Clock, Fault, NodeId, Request, Scenario, Seed, SimConfig};

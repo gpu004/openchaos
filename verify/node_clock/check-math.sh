@@ -1,7 +1,7 @@
 #!/bin/sh
-# Checks specs/ with AnTT, then computes every row of the test vectors with the verified model. Usage: check-math.sh RATTLE_REPO [ANTT_BINARY_DIR]
 set -eu
-repo=$(cd "$1" && pwd)
+rattle_repo=${1:?usage: check-math.sh RATTLE_REPO [ANTT_BINARY_DIR]}
+repo=$(cd "$rattle_repo" && pwd)
 bin=${2:-$repo/antt/target/release}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)

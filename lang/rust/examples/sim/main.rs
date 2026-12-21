@@ -1,5 +1,3 @@
-//! `sim` CLI: `run` one scenario, `check` the golden scenarios against their saved traces.
-
 mod replicated_kv;
 mod report;
 

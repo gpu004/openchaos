@@ -1,5 +1,3 @@
-//! Regression tests for what [`Cluster`] promises at its edges.
-
 use openchaos_core::{
     Clock, ClockConfig, Cluster, Ctx, Fault, Node, NodeId, Seed, SimConfig, TraceEntry,
 };
