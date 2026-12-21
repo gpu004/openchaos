@@ -13,7 +13,7 @@ categories = ["development-tools::testing"]
 [dependencies]
 libc = "0.2"
 rand = { version = "0.9", features = ["small_rng"] }
-turmoil = { version = "0.7.2", features = ["unstable-fs"] }
+turmoil.workspace = true
 
 [dev-dependencies]
 futures = "0.3"

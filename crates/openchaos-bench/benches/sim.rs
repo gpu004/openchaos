@@ -1,13 +1,13 @@
 use core::panic::AssertUnwindSafe;
 use core::time::Duration;
+use openchaos::turmoil::Sim;
+use openchaos::turmoil::fs::shim::std::fs::{self, OpenOptions};
+use openchaos::turmoil::net::{TcpListener, TcpStream};
 use openchaos::{CALM, Fault, Kind, Plan};
 use std::io;
 use std::panic;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::time::{Instant, sleep, timeout};
-use turmoil::Sim;
-use turmoil::fs::shim::std::fs::{self, OpenOptions};
-use turmoil::net::{TcpListener, TcpStream};
 
 const HOSTS: [&str; 5] = ["n0", "n1", "n2", "n3", "n4"];
 
@@ -15,7 +15,7 @@ fn main() {
     divan::main();
 }
 
-async fn serve() -> turmoil::Result {
+async fn serve() -> openchaos::turmoil::Result {
     let listener = TcpListener::bind("0.0.0.0:80").await?;
     loop {
         let (stream, _) = listener.accept().await?;
@@ -62,7 +62,7 @@ async fn write_until_calm(hosts: &[&str]) {
     drop(timeout(CALM, busy).await);
 }
 
-async fn write_until_one_fails(host: &str) -> turmoil::Result {
+async fn write_until_one_fails(host: &str) -> openchaos::turmoil::Result {
     let end = Instant::now() + CALM;
     while Instant::now() < end {
         write(host).await?;

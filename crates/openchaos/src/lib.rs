@@ -14,3 +14,4 @@ mod run;
 
 pub use plan::{CALM, Fault, Kind, Plan};
 pub use run::{check, note};
+pub use turmoil;

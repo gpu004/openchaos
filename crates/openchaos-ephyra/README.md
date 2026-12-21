@@ -30,11 +30,11 @@ fn no_accepted_write_is_lost() {
     .assert_passed();
 }
 
-async fn my_server() -> turmoil::Result {
+async fn my_server() -> openchaos::turmoil::Result {
     Ok(())
 }
 
-async fn send_and_read_back(_writes: Vec<u8>) -> turmoil::Result {
+async fn send_and_read_back(_writes: Vec<u8>) -> openchaos::turmoil::Result {
     Ok(())
 }
 ```
