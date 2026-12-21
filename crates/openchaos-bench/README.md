@@ -47,6 +47,9 @@ They are built with `codspeed-divan-compat`. The `codspeed` workflow uploads
 their results to [CodSpeed](https://app.codspeed.io/gpu004/openchaos) on every
 pull request. `cargo bench -p openchaos-bench --bench sim` runs them locally.
 
+The workflow uses one core. openchaos tries as many plans at once as there are cores and throws away
+those after the first failure, so on more cores it would count more work.
+
 ## Metrics
 
 Callgrind simulates a 32 KiB 8-way I1 and D1 cache and an 8 MiB 16-way LL

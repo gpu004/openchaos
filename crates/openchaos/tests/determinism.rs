@@ -8,7 +8,7 @@
 
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::time::Duration;
-use openchaos::{Plan, note};
+use openchaos::{Fault, Kind, Plan, note};
 use std::collections::HashSet;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::time::sleep;
@@ -52,6 +52,27 @@ fn shrinking_on_all_cores_ends_at_the_same_plan_as_one_at_a_time() {
         }
         assert_eq!(plan.shrink(fails), expected);
     }
+}
+
+#[test]
+fn shrinking_tries_a_plan_that_passed_only_once() {
+    static RUNS_WITHOUT_A_FAULT: AtomicU64 = AtomicU64::new(0);
+    let plan = Plan {
+        faults: vec![Fault {
+            at_ms: 0,
+            for_ms: 3_000,
+            kind: Kind::Crash(0),
+        }],
+        ..PLAN
+    };
+    let smallest = plan.shrink(|plan| {
+        if plan.faults.is_empty() {
+            RUNS_WITHOUT_A_FAULT.fetch_add(1, Ordering::Relaxed);
+        }
+        plan.faults.iter().any(|fault| fault.for_ms > 100)
+    });
+    assert!(smallest.faults[0].for_ms < 3_000);
+    assert_eq!(RUNS_WITHOUT_A_FAULT.load(Ordering::Relaxed), 32);
 }
 
 #[test]
