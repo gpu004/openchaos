@@ -59,7 +59,7 @@ jobs:
             --arg url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$id" '
             "- run: \($url)\n- commit: \($run.head_sha)\n- conclusion: \($run.conclusion)\n- workflow state: \($state)\n- age in days: \($age)\n"
             + ($jobs | map("- failed job `\(.name)` at step `\(.step)`") | join("\n"))
-            + "\n\nReproduce at that commit with the command in the step name. A failed rust job uploads the lockfile and Hegel database it used. This issue closes itself when lint is green."')"
+            + "\n\nReproduce at that commit with the command in the step name. A failed rust job uploads the lockfile it used. This issue closes itself when lint is green."')"
 
           if [ -z "$issue" ]; then
             gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "$TITLE" --body "$body"

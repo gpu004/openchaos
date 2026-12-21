@@ -8,9 +8,10 @@ rust() {
   cargo fmt --all -- --check
   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
   cargo test --locked --workspace --all-targets
-  RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
+  cargo test --locked --workspace --doc
+  RUSTDOCFLAGS="--cfg tokio_unstable -D warnings" cargo doc --locked --workspace --no-deps
   if command -v valgrind >/dev/null 2>&1; then
-    cargo build --locked -p openchaos-bench --example sim_events
+    cargo build --locked -p openchaos-bench --example sim_runs
     cargo test --locked -p openchaos-bench --test determinism -- --ignored
   else
     skipped=" (skipped: no valgrind, so no callgrind determinism test)"

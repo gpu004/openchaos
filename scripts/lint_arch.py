@@ -5,10 +5,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOOKS = "crates/openchaos-bench/src/hooks.rs"
+BENCH_HOOKS = "crates/openchaos-bench/src/hooks.rs"
 MAX_LINES = 500
-CORE_DEPENDENCIES = {}
-LANG_DEPENDENCIES = {None: {"openchaos-core", "hegeltest"}, "dev": {"anyhow", "clap"}}
+CORE_DEPENDENCIES = {
+    None: {"libc", "rand", "turmoil"},
+    "dev": {
+        "futures",
+        "openraft",
+        "openraft-macros",
+        "openraft-rt",
+        "openraft-rt-tokio",
+        "serde",
+        "serde_json",
+        "tokio",
+    },
+}
 
 COMMENT_OR_LITERAL = re.compile(
     r"""//[^\n]*|/\*.*?\*/|\b[bc]?r(?P<hashes>\#*)".*?"(?P=hashes)"""
@@ -77,12 +88,11 @@ def packages_by_manifest():
 
 def core_manifest(packages):
     return non_empty(
-        [m for m, p in packages.items() if p["name"] == "openchaos-core"], "core crate"
+        [m for m, p in packages.items() if p["name"] == "openchaos"], "core crate"
     )[0]
 
 
 def check_manifests(packages, core):
-    non_empty([m for m in packages if m.startswith("lang/")], "lang/* crate")
     for manifest, package in packages.items():
         if "\n[lints]\nworkspace = true\n" not in read(manifest):
             report(
@@ -91,19 +101,15 @@ def check_manifests(packages, core):
                 "Crate does not inherit the workspace lints.",
                 "Add `[lints]` with `workspace = true`.",
             )
-        if manifest == core:
-            allowed = CORE_DEPENDENCIES
-        elif manifest.startswith("lang/"):
-            allowed = LANG_DEPENDENCIES
-        else:
+        if manifest != core:
             continue
         for dependency in package["dependencies"]:
-            if dependency["name"] not in allowed.get(dependency["kind"], ()):
+            if dependency["name"] not in CORE_DEPENDENCIES.get(dependency["kind"], ()):
                 report(
                     manifest,
                     1,
                     f"Dependency `{dependency['name']}` is not on the allowlist.",
-                    "Core has no dependencies; lang/* draws randomness from Hegel and SimRng only.",
+                    "Core stays small and free of property-testing libraries. Put the feature in its own crate.",
                 )
 
 
@@ -137,6 +143,7 @@ def check_comments(path, text, code):
 
 
 def check_sources(core_src):
+    unsafe_allowed = (BENCH_HOOKS, f"{core_src}entropy.rs")
     texts = {path: read(path) for path in tracked_and_new_files("*.rs")}
     codes = {p: COMMENT_OR_LITERAL.sub(blank, text) for p, text in texts.items()}
     core_types = non_empty(
@@ -158,30 +165,22 @@ def check_sources(core_src):
                 f"File exceeds {MAX_LINES} lines ({lines}).",
                 "Split it by concern into focused modules.",
             )
-        if path != HOOKS:
+        if path not in unsafe_allowed:
             for match in re.finditer(r"\bunsafe\b", code):
                 report(
                     path,
                     line_of(code, match.start()),
-                    f"unsafe outside {HOOKS}.",
-                    "Use a safe API; only the Valgrind client-request asm needs unsafe.",
+                    f"unsafe outside {' and '.join(unsafe_allowed)}.",
+                    "Use a safe API; only the Valgrind asm and the replaced C functions need unsafe.",
                 )
-        if path.startswith(core_src):
-            for match in re.finditer(r"\bstd\b", code):
-                report(
-                    path,
-                    line_of(code, match.start()),
-                    "openchaos-core references std.",
-                    "Core is no_std so clocks, threads and I/O cannot be named; use core or alloc.",
-                )
-        if path.startswith("lang/"):
+        if not path.startswith(core_src):
             for match in TYPE_DEFINITION.finditer(code):
                 if match.group(1) in core_types:
                     report(
                         path,
                         line_of(code, match.start()),
-                        f"Language package defines `{match.group(1)}`, which core already owns.",
-                        "Re-export or bind the openchaos-core type instead of a second implementation.",
+                        f"Defines `{match.group(1)}`, which core already owns.",
+                        "Use the openchaos type instead of a second implementation.",
                     )
 
 

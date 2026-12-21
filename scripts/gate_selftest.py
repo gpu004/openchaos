@@ -12,10 +12,10 @@ ENV = {name: value for name, value in os.environ.items() if not name.startswith(
 
 CARGO_REUSABLE_COPY = ROOT / "target/gate-selftest"
 
-CORE = "crates/openchaos-core/src/sim/clock.rs"
-CORE_MANIFEST = "crates/openchaos-core/Cargo.toml"
-LANG = "lang/rust/src/bind.rs"
-LANG_MANIFEST = "lang/rust/Cargo.toml"
+CORE = "crates/openchaos/src/plan.rs"
+CORE_MANIFEST = "crates/openchaos/Cargo.toml"
+BENCH = "crates/openchaos-bench/src/report.rs"
+BENCH_MANIFEST = "crates/openchaos-bench/Cargo.toml"
 
 MUST_PASS = None
 COMMENT = "Comment in Rust source"
@@ -26,19 +26,13 @@ TYPE = "which core already owns"
 ARCH_PLANTS = [
     ("core dep hegeltest", CORE_MANIFEST, '[dependencies.hegeltest]\nversion = "0.46"', DEPENDENCY),
     ("core dep renamed hegeltest", CORE_MANIFEST, '[dependencies.pbt]\npackage = "hegeltest"\nversion = "0.46"', DEPENDENCY),
-    ("core dep rand", CORE_MANIFEST, '[dependencies.rand]\nversion = "0.9"', DEPENDENCY),
-    ("core dev-dep hegeltest", CORE_MANIFEST, '[dev-dependencies]\nhegeltest = "0.46"', DEPENDENCY),
-    ("lang dep rand", LANG_MANIFEST, '[dependencies.rand]\nversion = "0.9"', DEPENDENCY),
-    ("lang dev-dep proptest", LANG_MANIFEST, '[dev-dependencies.proptest]\nversion = "1"', DEPENDENCY),
-    ("core names std", CORE, "extern crate std;", "references std"),
-    ("lang struct Clock", LANG, "pub struct Clock;", TYPE),
-    ("lang struct Cluster", LANG, "pub struct Cluster;", TYPE),
-    ("lang struct NodeClock", LANG, "struct NodeClock;", TYPE),
-    ("lang struct Network", LANG, "pub struct Network;", TYPE),
-    ("lang enum Fault", LANG, "pub enum Fault {}", TYPE),
-    ("lang trait Node", LANG, "pub trait Node {}", TYPE),
-    ("lang type alias SimRng", LANG, "pub type SimRng = u8;", TYPE),
-    ("lang pub(in path) struct Trace", LANG, "pub(in crate::bind) struct Trace;", TYPE),
+    ("core dep tokio", CORE_MANIFEST, '[dependencies.tokio]\nversion = "1"', DEPENDENCY),
+    ("core dev-dep hegeltest", CORE_MANIFEST, '[dev-dependencies.hegeltest]\nversion = "0.46"', DEPENDENCY),
+    ("second struct Plan", BENCH, "pub struct Plan;", TYPE),
+    ("second private enum Kind", BENCH, "enum Kind {}", TYPE),
+    ("second type alias Fault", BENCH, "pub type Fault = u8;", TYPE),
+    ("second trait Plan", BENCH, "pub trait Plan {}", TYPE),
+    ("second pub(in path) struct Fault", BENCH, "pub(in crate::report) struct Fault;", TYPE),
     ("line comment", CORE, "// narration", COMMENT),
     ("line comment without space", CORE, "//narration", COMMENT),
     ("trailing comment", CORE, "const A: u8 = 1; // narration", COMMENT),
@@ -48,13 +42,14 @@ ARCH_PLANTS = [
     ("block doc comment", CORE, "/** narration */", COMMENT),
     ("four-slash comment", CORE, "//// narration", COMMENT),
     ("SAFETY comment on safe code", CORE, "const A: u8 = 1; // SAFETY: narration", COMMENT),
-    ("comment in a new file", "crates/openchaos-core/src/sim/new.rs", "// narration", COMMENT),
-    ("comment in a path with a space", "crates/openchaos-core/src/sim/a b.rs", "// narration", COMMENT),
+    ("comment in a new file", "crates/openchaos/src/new.rs", "// narration", COMMENT),
+    ("comment in a path with a space", "crates/openchaos/src/a b.rs", "// narration", COMMENT),
     ("doc on pub(crate) fn", CORE, "/// Narration.\n#[must_use]\npub(crate) fn f() {}", PRIVATE_DOC),
     ("doc on private struct", CORE, "/// Narration.\nstruct Hidden;", PRIVATE_DOC),
-    ("501-line file", "crates/openchaos-core/src/big.rs", "\n" * 500, "exceeds 500 lines"),
-    ("501-line file in src/tests", "crates/openchaos-core/src/tests/big.rs", "\n" * 500, "exceeds 500 lines"),
-    ("unsafe outside hooks.rs", "crates/openchaos-bench/src/report.rs", "unsafe fn f() {}", "unsafe outside"),
+    ("501-line file", "crates/openchaos/src/big.rs", "\n" * 500, "exceeds 500 lines"),
+    ("501-line file in src/tests", "crates/openchaos/src/tests/big.rs", "\n" * 500, "exceeds 500 lines"),
+    ("unsafe outside hooks.rs", BENCH, "unsafe fn f() {}", "unsafe outside"),
+    ("unsafe in core outside entropy.rs", CORE, "unsafe fn f() {}", "unsafe outside"),
     ("action with a major-only comment", ".github/workflows/plant.yml", f"uses: a/b@{'0' * 40} # v1", "not pinned"),
     ("action pinned to a tag", ".github/workflows/plant.yml", "uses: a/b@v1.2.3", "not pinned"),
     ("em dash in Markdown", "README.md", "a \N{EM DASH} b", "Em dash"),
@@ -71,17 +66,14 @@ pub fn first<'a>(a: &'a str, _b: &'a str) -> &'a str { a }
 '''
 
 CORE_PLANTS = {
-    "std::fs in no_std core": "pub fn f() -> bool { std::fs::exists(\"x\").is_ok() }",
-    "std::process::id in no_std core": "pub fn f() -> u32 { std::process::id() }",
-    "println! in no_std core": "pub fn f() { println!(\"x\"); }",
     "hegel in core": "pub use hegel::TestCase;",
     "hegel alias in core": "pub use hegel as h;",
 }
 
-LANG_CONTROL = "#[must_use] pub fn f() -> usize { std::collections::BTreeMap::<u8, u8>::new().len() }"
+CLIPPY_CONTROL = "#[must_use] pub fn f() -> usize { std::collections::BTreeMap::<u8, u8>::new().len() }"
 METHOD = "clippy::disallowed_methods"
 KIND = "clippy::disallowed_types"
-LANG_PLANTS = {
+CLIPPY_PLANTS = {
     "HashMap alias": (KIND, "pub fn f() -> usize { use std::collections::HashMap as M; M::<u8, u8>::new().len() }"),
     "Instant alias": (KIND, "pub use std::time::Instant as Tick;"),
     "RandomState": (KIND, "pub type S = std::hash::RandomState;"),
@@ -162,10 +154,9 @@ def arch_case(name, expected, plant, cwd=".", broken_tool=None):
 
 
 def rename_core(copy):
-    (copy / "crates/openchaos-core").rename(copy / "crates/core")
-    for path in ("Cargo.toml", "lang/rust/Cargo.toml", "crates/openchaos-bench/Cargo.toml"):
-        replace(copy, path, "/openchaos-core", "/core")
-    append(copy, "crates/core/src/sim/clock.rs", "extern crate std;")
+    (copy / "crates/openchaos").rename(copy / "crates/core")
+    replace(copy, BENCH_MANIFEST, '"../openchaos"', '"../core"')
+    append(copy, "crates/core/Cargo.toml", '[dependencies.hegeltest]\nversion = "0.46"')
 
 
 def arch_cases():
@@ -176,7 +167,7 @@ def arch_cases():
     yield "crate without [lints]", "does not inherit", lambda copy: replace(
         copy, CORE_MANIFEST, "[lints]\nworkspace = true\n", ""
     )
-    yield "core moved to another directory", "references std", rename_core
+    yield "core moved to another directory", DEPENDENCY, rename_core
     comment = lambda copy: append(copy, CORE, "// narration")
     yield "run from scripts/", COMMENT, comment, "scripts"
     yield "outside a git repository", "ls-files", lambda copy: shutil.rmtree(copy / ".git")
@@ -211,14 +202,14 @@ def clippy_codes(crate, plants):
 
 
 def clippy():
-    plants = [LANG_CONTROL, *(plant for _, plant in LANG_PLANTS.values())]
-    control, *rejections = clippy_codes("lang/rust", plants)
+    plants = [CLIPPY_CONTROL, *(plant for _, plant in CLIPPY_PLANTS.values())]
+    control, *rejections = clippy_codes("crates/openchaos", plants)
     yield "clippy control", not control, str(control)
-    for (name, (expected, _)), codes in zip(LANG_PLANTS.items(), rejections):
+    for (name, (expected, _)), codes in zip(CLIPPY_PLANTS.items(), rejections):
         yield f"clippy: {name}", expected in codes, str(codes)
-    [codes] = clippy_codes("lang/rust", [EXPECT_BAN])
+    [codes] = clippy_codes("crates/openchaos", [EXPECT_BAN])
     yield "rustc: #[expect] on a determinism ban", "E0453" in codes, str(codes)
-    for name, codes in zip(CORE_PLANTS, clippy_codes("crates/openchaos-core", [*CORE_PLANTS.values()])):
+    for name, codes in zip(CORE_PLANTS, clippy_codes("crates/openchaos", [*CORE_PLANTS.values()])):
         yield f"rustc: {name}", bool(codes), str(codes)
 
 

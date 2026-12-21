@@ -1,0 +1,38 @@
+//! The same plan must run the same way twice, and openchaos must say so when it does not.
+
+#![expect(
+    clippy::disallowed_types,
+    reason = "these tests check the randomness and the leaks that the lints ban"
+)]
+
+use core::sync::atomic::{AtomicU64, Ordering};
+use openchaos::{Plan, note};
+use std::collections::HashSet;
+
+const PLAN: Plan = Plan {
+    seed: 7,
+    latency_ms: 1,
+    faults: Vec::new(),
+};
+
+#[test]
+#[should_panic(expected = "always fails")]
+fn hash_order_repeats_because_the_os_randomness_behind_it_does() {
+    PLAN.check(&[], |sim| {
+        sim.client("client", async {
+            note(format_args!("{:?}", (0..100).collect::<HashSet<u32>>()));
+            Err("always fails".into())
+        });
+    });
+}
+
+#[test]
+#[should_panic(expected = "the same plan ran differently twice")]
+fn a_leak_is_reported() {
+    static RUNS: AtomicU64 = AtomicU64::new(0);
+    PLAN.check(&[], |sim| {
+        sim.client("client", async {
+            Err(format!("run {}", RUNS.fetch_add(1, Ordering::Relaxed)).into())
+        });
+    });
+}

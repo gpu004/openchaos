@@ -16,8 +16,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -D warnings
-  RUSTDOCFLAGS: -D warnings
+  RUSTFLAGS: --cfg tokio_unstable -D warnings
+  RUSTDOCFLAGS: --cfg tokio_unstable -D warnings
 
 jobs:
   rust:
@@ -48,15 +48,11 @@ jobs:
         env:
           CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
       - run: sh scripts/check.sh rust
-        env:
-          HEGEL_DATABASE: ${{ runner.temp }}/hegel
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-${{ matrix.toolchain }}
-          path: |
-            Cargo.lock
-            ${{ runner.temp }}/hegel
+          path: Cargo.lock
 
   repo:
     name: repo hygiene

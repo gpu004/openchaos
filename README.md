@@ -2,140 +2,127 @@
 
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/gpu004/openchaos?utm_source=badge)
 
-Deterministic discrete-event simulation for property-based tests written with
-[Hegel](https://hegel.dev/).
+Finds the shortest sequence of crashes and network cuts that breaks your tokio code.
 
-| Package | Path | Contents |
-| --- | --- | --- |
-| `openchaos-core` | `crates/openchaos-core` | Seed, RNG, clock, event queue, `SimWorld`, and `Cluster` (nodes, faulty network, skewed clocks). No dependencies. |
-| `openchaos-bench` | `crates/openchaos-bench` | Runs benchmarks under callgrind and compares instruction-count reports. Trimmed from CodSpeed. Also holds the Divan benchmarks that CodSpeed runs on every pull request. |
-| `openchaos` | `lang/rust` | Re-exports core and adds Hegel generators and `Scenario`, a shrinkable run of a `Cluster`. |
+You write one test that starts your servers and a client. openchaos runs it many times on a
+simulated network and disk, with different faults each time. When a run fails, it removes faults
+for as long as the run still fails.
 
-Requires Rust 1.100+.
+For example, [`tests/openraft`](crates/openchaos/tests/openraft/main.rs) runs three nodes of
+[openraft](https://github.com/databendlabs/openraft) 0.10.0-alpha.37. openchaos finds
+[a real bug](https://github.com/databendlabs/openraft/issues/2167) in it and prints this:
 
-```bash
-cargo test --workspace
+```text
+n0 and n1 disagree: write 80 or write 79 at 58
+
+   ...
+  2179ms  n0 accepts write 77
+  2208ms  n0 accepts write 78
+  2235ms  n0 crashes
+  2236ms  n0 restarts
+  2263ms  n0 accepts write 80
+  2292ms  n0 accepts write 81
+   ...
+  8017ms  fails
+
+Plan { seed: 13, latency_ms: 1, faults: vec![
+    Fault { at_ms: 2235, for_ms: 1, kind: Kind::Crash(0) },
+] }
 ```
 
-## Benchmarks
+The plan is Rust. To keep it as a test, import `openchaos::{Fault, Kind, Plan}`, paste it and call
+`.check(&hosts, build)` on it, with the same hosts and the same closure as in the search.
 
-`crates/openchaos-bench/benches/sim.rs` measures the `SimWorld` event loop,
-`Scenario::replay` of a 3, 5 and 9 node cluster under network, clock and node
-faults, and `Trace::hash` and `Display` on the resulting trace. The `codspeed`
-workflow runs them in CodSpeed's CPU simulation on every pull request and push
-to `main`, and [CodSpeed](https://app.codspeed.io/gpu004/openchaos) comments on
-the pull request when a benchmark gets slower or faster.
+## Use it
 
-```bash
-cargo bench -p openchaos-bench --bench sim
+```toml
+[dev-dependencies]
+openchaos = { git = "https://github.com/gpu004/openchaos" }
+turmoil = { version = "0.7.2", features = ["unstable-fs"] }
+
+[profile.dev]
+opt-level = 1
 ```
 
-To measure them as CI does, install `cargo-codspeed` and the
-[CodSpeed CLI](https://codspeed.io/docs/cli), then run:
+Without `opt-level = 1`, 200 runs of a small service took 50 seconds instead of 4.
 
-```bash
-cargo codspeed build -m simulation -p openchaos-bench
-codspeed run --mode simulation -- cargo codspeed run -m simulation -p openchaos-bench
+Tokio only allows a fixed task order behind a flag. Put it in `.cargo/config.toml`:
+
+```toml
+[build]
+rustflags = ["--cfg", "tokio_unstable"]
 ```
 
-## Quick start
-
-A `Scenario` holds a seed, a `SimConfig`, timed faults and client requests.
-`check` runs it on your nodes, heals the network, restarts every node, runs
-until no events remain or `max_steps` is reached, then calls your property. The
-property gets `Settled::Drained` or `Settled::Running` to tell those apart. If
-`max_steps` runs out before every node is restarted, `check` fails. On any
-failure, including a panic in a node, it panics with the shrunk scenario, the
-trace hash and the trace.
+Then write the test with [turmoil](https://docs.rs/turmoil), which simulates the network and disk:
 
 ```rust
-use hegel::{generators as gs, TestCase};
-use openchaos::{Cluster, Scenario, Settled};
+use openchaos::CALM;
+use std::time::Duration;
+use tokio::time::{sleep, timeout};
 
-#[hegel::test]
-fn no_acked_write_is_lost(tc: TestCase) {
-    let scenario = Scenario::draw(&tc, 3, gs::integers::<u8>(), 50_000);
-    scenario.check(my_nodes(), |cluster: &Cluster<MyNode>, settled| {
-        if settled == Settled::Running {
-            Err("still replicating after 50000 steps".to_owned())
-        } else if lost_writes(cluster).is_empty() {
-            Ok(())
-        } else {
-            Err("acknowledged write lost".to_owned())
+#[test]
+fn no_accepted_write_is_lost() {
+    openchaos::check(200, &["n0", "n1", "n2"], |sim| {
+        for name in ["n0", "n1", "n2"] {
+            sim.host(name, move || my_server(name));
         }
+        sim.client("client", async {
+            let busy = async {
+                loop {
+                    // Send a request. Remember it if a server accepted it.
+                    openchaos::note("this line shows up in the timeline of a failure");
+                    sleep(Duration::from_millis(20)).await;
+                }
+            };
+            let _ = timeout(CALM, busy).await;
+            // Every fault is over. Return Err if a server lost an accepted request.
+            Ok(())
+        });
     });
+}
+
+async fn my_server(_name: &str) -> turmoil::Result {
+    Ok(())
 }
 ```
 
-`replay` converts each request op into the node's message type with `From`
-and delivers it to `Node::on_request`. `scenario.replay(nodes)` returns the same
-cluster, with the same `trace().hash()`, every time, and how the run ended.
+Your servers need four things:
 
-[`lang/rust/examples/sim/replicated_kv.rs`](lang/rust/examples/sim/replicated_kv.rs)
-is a 3-node replicated KV store. Its leader acknowledges writes either after a
-follower stores them (`kv`) or immediately (`kv-early`). Hegel shrinks the
-immediate version to one write at time 0 and a leader crash at time 1:
+1. In tests, `turmoil::net` instead of `tokio::net`, and `turmoil::fs::shim::std::fs` instead of
+   `std::fs`. Swap the import with `#[cfg(test)]`.
+2. Tokio's clock and tasks. openchaos can't control `std::time::Instant` or real threads.
+3. A timeout on every request. During a cut, an open connection goes silent and a new one is refused.
+4. A synced folder. A new file is lost in a crash until its folder is synced too, as on a real disk.
+   In tests, call `turmoil::fs::shim::std::fs::sync_dir`.
 
-```text
-property failed: acknowledged write WriteId { epoch: 0, index: 0 } missing on node 0
-seed 0
-...
-max-steps 50000
-at 1 crash 0
-at 0 request 0 put 0 0
-trace hash 0x...
-t=0 request ->0 #0
-t=1 crash 0
-t=2 restart 0
-...
-```
+`rand` and `HashMap` need no change. openchaos seeds the system calls they use.
 
-The lines from `seed` up to `trace hash` are the scenario. Save them to a file to
-replay the failure without Hegel:
+## What it does
 
-```bash
-cargo run -p openchaos --example sim -- run kv-early failure.scenario
-cargo run -p openchaos --example sim -- check
-```
+- **Crash.** The server stops and later starts again. It loses its memory and every write it did
+  not sync to disk.
+- **Cut.** Some servers can't reach the others for a while. Clients still reach all of them.
+- **Delay.** Messages take 1 to 100 ms, so messages on different connections can overtake each
+  other.
 
-`run` prints the trace, final node state, verdict and trace hash. `check` compares
-the scenarios in `lang/rust/tests/golden` with their saved traces, as `cargo test`
-does, and prints a diff. `--help` on either lists its exit codes.
+A run has up to 6 faults and they are over after 6 simulated seconds. A failing run is repeated,
+and openchaos tells you if it did not fail the same way twice.
 
-## Design
+It does not simulate clocks that disagree, duplicated messages, or disk errors. It runs on Linux and
+macOS.
 
-- `openchaos-core` does not depend on Hegel. Hegel generates test inputs in the
-  language packages, and the core only sees the resulting `Seed` and schedule
-  calls. A package for another Hegel language can wrap the same core.
-- Each `SimWorld` owns one RNG, seeded from its `Seed`. Model code draws
-  randomness from `world.rng()` and nowhere else, so a seed replays a run
-  exactly. `Seed::stream("net")` derives a separate seed for a subsystem.
-- The event queue stores plain payloads, not callbacks. `step` returns the next
-  payload and the caller handles it, or `run` passes each payload to an
-  `EventHandler`. Handlers can schedule more events.
-- The queue owns the clock. `schedule_at` returns `Err(InPast)` for a time
-  earlier than `clock()`, so `step` can only move time forward.
-- `Cluster<N: Node>` runs user state machines on a `SimWorld`. Handlers get a
-  `Ctx` to send messages and set timers; the cluster applies those after the
-  handler returns. `SimConfig` holds every fault parameter: per-link latency,
-  drop and duplicate rates, reordering, and per-node clock skew and drift.
-  Partitions, crashes and restarts are `Fault` values scheduled at a global
-  time. A crash discards the node's pending timers and calls `on_crash`, where
-  the node resets whatever state it treats as volatile. A fault that names an
-  unknown node is rejected when it is scheduled.
-- `Cluster::inject` queues a client request for `Node::on_request`. Clients
-  are outside the network, so partitions and loss do not affect requests, but
-  a request to a down node is dropped.
-- `Cluster::trace()` records every send, delivery, request, drop, timer and
-  fault that changed something, and `Display` prints one entry per line. It
-  leaves out message payloads.
-  The same seed, config, nodes and faults give the same `Trace::encode()`
-  bytes and the same `Trace::hash()`.
+The first argument of `check` is the number of runs. Run 1 always has the same faults, and so does
+run 2, so a test never passes or fails by luck. A passing test is not proof. In 40 searches with
+different faults, 100 runs found the openraft bug 36 times and 223 runs found it every time. The
+search used a median of 24 runs, and shrinking took 125 more.
 
-## Not yet simulated
+## What is in this repository
 
-Disk I/O (latency, torn writes, fsync loss) is the planned next fault domain.
+| Folder | Contents |
+| --- | --- |
+| `crates/openchaos` | The library. `plan.rs` draws and shrinks the faults, `run.rs` runs them on turmoil, `entropy.rs` replaces the operating system's randomness. |
+| `crates/openchaos-bench` | Benchmarks. The `codspeed` workflow runs `benches/sim.rs` on every pull request. A small tool counts instructions under callgrind. |
 
 ## License
 
-MIT OR Apache-2.0. See [NOTICE](NOTICE) for attribution.
+MIT or Apache-2.0
