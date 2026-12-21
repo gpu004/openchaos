@@ -1,18 +1,41 @@
 # openchaos
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/gpu004/openchaos?utm_source=badge)
+
 Deterministic discrete-event simulation for property-based tests written with
 [Hegel](https://hegel.dev/).
 
 | Package | Path | Contents |
 | --- | --- | --- |
 | `openchaos-core` | `crates/openchaos-core` | Seed, RNG, clock, event queue, `SimWorld`, and `Cluster` (nodes, faulty network, skewed clocks). No dependencies. |
-| `openchaos-bench` | `crates/openchaos-bench` | Runs benchmarks under callgrind and compares instruction-count reports. Trimmed from CodSpeed. |
+| `openchaos-bench` | `crates/openchaos-bench` | Runs benchmarks under callgrind and compares instruction-count reports. Trimmed from CodSpeed. Also holds the Divan benchmarks that CodSpeed runs on every pull request. |
 | `openchaos` | `lang/rust` | Re-exports core and adds Hegel generators and `Scenario`, a shrinkable run of a `Cluster`. |
 
 Requires Rust 1.100+.
 
 ```bash
 cargo test --workspace
+```
+
+## Benchmarks
+
+`crates/openchaos-bench/benches/sim.rs` measures the `SimWorld` event loop,
+`Scenario::replay` of a 3, 5 and 9 node cluster under network, clock and node
+faults, and `Trace::hash` and `Display` on the resulting trace. The `codspeed`
+workflow runs them in CodSpeed's CPU simulation on every pull request and push
+to `main`, and [CodSpeed](https://app.codspeed.io/gpu004/openchaos) comments on
+the pull request when a benchmark gets slower or faster.
+
+```bash
+cargo bench -p openchaos-bench --bench sim
+```
+
+To measure them as CI does, install `cargo-codspeed` and the
+[CodSpeed CLI](https://codspeed.io/docs/cli), then run:
+
+```bash
+cargo codspeed build -m simulation -p openchaos-bench
+codspeed run --mode simulation -- cargo codspeed run -m simulation -p openchaos-bench
 ```
 
 ## Quick start
