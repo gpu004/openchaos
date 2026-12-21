@@ -1,4 +1,4 @@
-use crate::entropy;
+use crate::os;
 use crate::plan::{Kind, Plan};
 use core::cell::RefCell;
 use core::fmt;
@@ -106,7 +106,7 @@ impl Plan {
         assert!(
             first == again,
             "the same plan ran differently twice, so something outside the simulation leaks in \
-             (a std clock, a real thread, a real socket)\n{self}\nfirst: {failure}\nthen:  {}",
+             (a real thread, a real socket, a static)\n{self}\nfirst: {failure}\nthen:  {}",
             again.failure.as_deref().unwrap_or("passed")
         );
         panic!("{failure}\n\n{}\n\n{self}", first.timeline.join("\n"));
@@ -119,7 +119,7 @@ impl Plan {
     fn run(&self, hosts: &[&str], build: &(impl Fn(&mut Sim<'_>) + Sync)) -> Outcome {
         catch_panics_quietly();
         let simulate = || {
-            entropy::seed(self.seed);
+            os::simulate(self.seed);
             let mut now = Duration::ZERO;
             let result = catch_unwind(AssertUnwindSafe(|| self.simulate(hosts, build, &mut now)));
             let failure = match result {
@@ -151,6 +151,7 @@ impl Plan {
         let mut before = Vec::new();
         loop {
             *now = sim.elapsed();
+            os::set_elapsed(*now);
             let active: Vec<&Kind> = self.active(*now).collect();
             if active != before {
                 apply(&mut sim, hosts, &before, &active);
@@ -202,7 +203,7 @@ fn catch_panics_quietly() {
     HOOK.call_once(|| {
         let default = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
-            if entropy::is_seeded() {
+            if os::is_simulated() {
                 PANIC.with_borrow_mut(|first| {
                     first.get_or_insert_with(|| info.to_string());
                 });

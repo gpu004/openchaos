@@ -48,7 +48,7 @@ ARCH_PLANTS = [
     ("501-line file", "crates/openchaos/src/big.rs", "\n" * 500, "exceeds 500 lines"),
     ("501-line file in src/tests", "crates/openchaos/src/tests/big.rs", "\n" * 500, "exceeds 500 lines"),
     ("unsafe outside hooks.rs", BENCH, "unsafe fn f() {}", "unsafe outside"),
-    ("unsafe in core outside entropy.rs", CORE, "unsafe fn f() {}", "unsafe outside"),
+    ("unsafe in core outside os.rs", CORE, "unsafe fn f() {}", "unsafe outside"),
     ("action with a major-only comment", ".github/workflows/plant.yml", f"uses: a/b@{'0' * 40} # v1", "not pinned"),
     ("action pinned to a tag", ".github/workflows/plant.yml", "uses: a/b@v1.2.3", "not pinned"),
     ("em dash in Markdown", "README.md", "a \N{EM DASH} b", "Em dash"),

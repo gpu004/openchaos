@@ -1,13 +1,17 @@
 //! The same plan must run the same way twice, and openchaos must say so when it does not.
 
 #![expect(
+    clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests check the randomness and the leaks that the lints ban"
 )]
 
 use core::sync::atomic::{AtomicU64, Ordering};
+use core::time::Duration;
 use openchaos::{Plan, note};
 use std::collections::HashSet;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use tokio::time::sleep;
 
 const PLAN: Plan = Plan {
     seed: 7,
@@ -48,4 +52,30 @@ fn shrinking_on_all_cores_ends_at_the_same_plan_as_one_at_a_time() {
         }
         assert_eq!(plan.shrink(fails), expected);
     }
+}
+
+#[test]
+#[should_panic(expected = "Ok(1767225601)")]
+fn the_std_clocks_follow_simulated_time() {
+    PLAN.check(&[], |sim| {
+        sim.client("client", async {
+            let start = Instant::now();
+            sleep(Duration::from_millis(1_500)).await;
+            let error = start.elapsed().abs_diff(Duration::from_millis(1_500));
+            assert!(error < Duration::from_millis(1), "{error:?} off");
+            let date = SystemTime::now().duration_since(UNIX_EPOCH);
+            Err(format!("{:?}", date.map(|date| date.as_secs())).into())
+        });
+    });
+}
+
+#[test]
+fn a_loop_that_waits_for_a_std_clock_ends() {
+    PLAN.check(&[], |sim| {
+        sim.client("client", async {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_millis(1) {}
+            Ok(())
+        });
+    });
 }

@@ -90,12 +90,13 @@ Your servers need four things:
 
 1. In tests, `turmoil::net` instead of `tokio::net`, and `turmoil::fs::shim::std::fs` instead of
    `std::fs`. Swap the import with `#[cfg(test)]`.
-2. Tokio's clock and tasks. openchaos can't control `std::time::Instant` or real threads.
+2. Tokio's tasks and timers. openchaos can't control real threads or `std::thread::sleep`.
 3. A timeout on every request. During a cut, an open connection goes silent and a new one is refused.
 4. A synced folder. A new file is lost in a crash until its folder is synced too, as on a real disk.
    In tests, call `turmoil::fs::shim::std::fs::sync_dir`.
 
-`rand` and `HashMap` need no change. openchaos seeds the system calls they use.
+`rand`, `HashMap`, `std::time::Instant` and `SystemTime` need no change. openchaos answers the system
+calls they use. Every run starts on 1 January 2026, and its clock moves in steps of 1 ms.
 
 ## What it does
 
@@ -131,7 +132,7 @@ plug-in is 15 lines on top of them.
 
 | Folder | Contents |
 | --- | --- |
-| `crates/openchaos` | The library. `plan.rs` draws and shrinks the faults, `run.rs` runs them on turmoil, `entropy.rs` replaces the operating system's randomness. |
+| `crates/openchaos` | The library. `plan.rs` draws and shrinks the faults, `run.rs` runs them on turmoil, `os.rs` replaces the operating system's randomness and clocks. |
 | `crates/openchaos-hegel` | A plug-in for [Hegel](crates/openchaos-hegel/README.md) tests. |
 | `crates/openchaos-ephyra` | A plug-in for [Ephyra](crates/openchaos-ephyra/README.md) properties. |
 | `crates/openchaos-bench` | Benchmarks. The `codspeed` workflow runs `benches/sim.rs` on every pull request. A small tool counts instructions under callgrind. |
