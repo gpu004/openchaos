@@ -1,0 +1,22 @@
+[package]
+name = "openchaos-hegel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Use openchaos with hegel: hegel picks the data, openchaos breaks the servers"
+readme = "README.md"
+keywords = ["testing", "simulation", "tokio", "property-testing", "hegel"]
+categories = ["development-tools::testing"]
+
+[dependencies]
+hegeltest = "0.54"
+openchaos = { path = "../openchaos" }
+turmoil = { version = "0.7.2", features = ["unstable-fs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
+
+[lints]
+workspace = true
