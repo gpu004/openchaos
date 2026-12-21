@@ -21,7 +21,7 @@ const TIME_LIMIT: Duration = Duration::from_secs(60);
 ///
 /// When a run fails, with a timeline and the smallest plan that still fails.
 pub fn check(runs: u64, hosts: &[&str], build: impl Fn(&mut Sim<'_>) + Sync) {
-    let fails = |plan: &Plan| plan.run(hosts, &build).failure.is_some();
+    let fails = |plan: &Plan| plan.fails(hosts, &build);
     if let Some(plan) = (0..runs)
         .map(|seed| Plan::random(seed, hosts.len()))
         .find(fails)
@@ -52,6 +52,12 @@ struct Outcome {
 }
 
 impl Plan {
+    /// Whether this plan breaks the simulation. Together with [`Plan::random`] and
+    /// [`Plan::shrink`] this is all another search needs.
+    pub fn fails(&self, hosts: &[&str], build: &(impl Fn(&mut Sim<'_>) + Sync)) -> bool {
+        self.run(hosts, build).failure.is_some()
+    }
+
     /// Runs this exact plan. Use it to keep a failure as a regression test.
     ///
     /// # Panics

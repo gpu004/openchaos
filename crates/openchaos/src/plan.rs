@@ -40,7 +40,9 @@ pub enum Kind {
 }
 
 impl Plan {
-    pub(crate) fn random(seed: u64, hosts: usize) -> Self {
+    /// The plan number `seed` for this many hosts. [`check`](crate::check) tries 0, 1, 2 and so on.
+    #[must_use]
+    pub fn random(seed: u64, hosts: usize) -> Self {
         let mut rng = SmallRng::seed_from_u64(seed);
         Self::draw(seed, hosts, &mut |max| rng.random_range(0..=max))
     }
@@ -62,14 +64,19 @@ impl Plan {
         }
     }
 
-    pub(crate) fn shrink(mut self, fails: impl Fn(&Self) -> bool) -> Self {
+    /// Makes the plan smaller for as long as it still `fails`.
+    #[must_use]
+    pub fn shrink(mut self, fails: impl Fn(&Self) -> bool) -> Self {
         while let Some(smaller) = self.smaller().into_iter().find(&fails) {
             self = smaller;
         }
         self
     }
 
-    fn smaller(&self) -> Vec<Self> {
+    /// Simpler plans to try, the biggest steps first. Every change reshuffles the messages, so a
+    /// plan with a fault removed comes with several seeds.
+    #[must_use]
+    pub fn smaller(&self) -> Vec<Self> {
         let mut plans = Vec::new();
         for skipped in 0..self.faults.len() {
             let mut fewer = self.clone();

@@ -15,7 +15,6 @@ CARGO_REUSABLE_COPY = ROOT / "target/gate-selftest"
 CORE = "crates/openchaos/src/plan.rs"
 CORE_MANIFEST = "crates/openchaos/Cargo.toml"
 BENCH = "crates/openchaos-bench/src/report.rs"
-BENCH_MANIFEST = "crates/openchaos-bench/Cargo.toml"
 
 MUST_PASS = None
 COMMENT = "Comment in Rust source"
@@ -155,7 +154,8 @@ def arch_case(name, expected, plant, cwd=".", broken_tool=None):
 
 def rename_core(copy):
     (copy / "crates/openchaos").rename(copy / "crates/core")
-    replace(copy, BENCH_MANIFEST, '"../openchaos"', '"../core"')
+    for manifest in copy.glob("crates/openchaos-*/Cargo.toml"):
+        replace(copy, manifest, '"../openchaos"', '"../core"')
     append(copy, "crates/core/Cargo.toml", '[dependencies.hegeltest]\nversion = "0.46"')
 
 

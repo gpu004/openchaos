@@ -116,11 +116,24 @@ run 2, so a test never passes or fails by luck. A passing test is not proof. In 
 different faults, 100 runs found the openraft bug 36 times and 223 runs found it every time. The
 search used a median of 24 runs, and shrinking took 125 more.
 
+## Use it with a property-testing library
+
+openchaos picks the faults. To also vary what your clients send, let Hegel or Ephyra pick that:
+
+- [`openchaos-hegel`](crates/openchaos-hegel/README.md): call `openchaos_hegel::check(&tc, ...)` in a
+  Hegel test.
+- [`openchaos-ephyra`](crates/openchaos-ephyra/README.md): add `plans(hosts)` to an Ephyra property.
+
+For another library, use `Plan::random`, `Plan::fails`, `Plan::shrink` and `Plan::check`. The Hegel
+plug-in is 15 lines on top of them.
+
 ## What is in this repository
 
 | Folder | Contents |
 | --- | --- |
 | `crates/openchaos` | The library. `plan.rs` draws and shrinks the faults, `run.rs` runs them on turmoil, `entropy.rs` replaces the operating system's randomness. |
+| `crates/openchaos-hegel` | A plug-in for [Hegel](crates/openchaos-hegel/README.md) tests. |
+| `crates/openchaos-ephyra` | A plug-in for [Ephyra](crates/openchaos-ephyra/README.md) properties. |
 | `crates/openchaos-bench` | Benchmarks. The `codspeed` workflow runs `benches/sim.rs` on every pull request. A small tool counts instructions under callgrind. |
 
 ## License
