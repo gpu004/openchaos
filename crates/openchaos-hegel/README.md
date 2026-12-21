@@ -6,6 +6,7 @@ your clients send, and openchaos breaks the servers.
 ```toml
 [dev-dependencies]
 hegeltest = "0.54"
+openchaos = { git = "https://github.com/gpu004/openchaos" }
 openchaos-hegel = { git = "https://github.com/gpu004/openchaos" }
 ```
 
@@ -25,11 +26,11 @@ fn no_accepted_write_is_lost(tc: TestCase) {
     });
 }
 
-async fn my_server() -> turmoil::Result {
+async fn my_server() -> openchaos::turmoil::Result {
     Ok(())
 }
 
-async fn send_and_read_back(_writes: Vec<u8>) -> turmoil::Result {
+async fn send_and_read_back(_writes: Vec<u8>) -> openchaos::turmoil::Result {
     Ok(())
 }
 ```

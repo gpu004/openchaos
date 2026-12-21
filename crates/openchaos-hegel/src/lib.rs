@@ -5,7 +5,7 @@ use core::cell::Cell;
 use hegel::TestCase;
 use hegel::generators as gs;
 use openchaos::Plan;
-use turmoil::Sim;
+use openchaos::turmoil::Sim;
 
 thread_local! {
     static SMALLEST: Cell<Option<Plan>> = const { Cell::new(None) };

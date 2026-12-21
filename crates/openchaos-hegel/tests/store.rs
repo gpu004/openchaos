@@ -4,15 +4,15 @@ use core::time::Duration;
 use hegel::TestCase;
 use hegel::generators as gs;
 use openchaos::CALM;
+use openchaos::turmoil::fs::shim::std::fs::{self, OpenOptions};
+use openchaos::turmoil::net::{TcpListener, TcpStream};
 use std::io::{self, Write};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
-use turmoil::fs::shim::std::fs::{self, OpenOptions};
-use turmoil::net::{TcpListener, TcpStream};
 
 const FIRST_VALUE_NOT_SYNCED: u8 = 100;
 
-async fn store() -> turmoil::Result {
+async fn store() -> openchaos::turmoil::Result {
     let listener = TcpListener::bind("0.0.0.0:80").await?;
     loop {
         let (mut stream, _) = listener.accept().await?;
@@ -40,7 +40,7 @@ async fn send(value: u8) -> io::Result<Vec<u8>> {
     timeout(Duration::from_millis(500), exchange).await?
 }
 
-async fn client(values: Vec<u8>) -> turmoil::Result {
+async fn client(values: Vec<u8>) -> openchaos::turmoil::Result {
     let mut accepted = Vec::new();
     for value in values {
         if send(value).await.is_ok() {

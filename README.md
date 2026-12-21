@@ -38,7 +38,6 @@ The plan is Rust. To keep it as a test, import `openchaos::{Fault, Kind, Plan}`,
 ```toml
 [dev-dependencies]
 openchaos = { git = "https://github.com/gpu004/openchaos" }
-turmoil = { version = "0.7.2", features = ["unstable-fs"] }
 
 [profile.dev]
 opt-level = 1
@@ -53,7 +52,8 @@ Tokio only allows a fixed task order behind a flag. Put it in `.cargo/config.tom
 rustflags = ["--cfg", "tokio_unstable"]
 ```
 
-Then write the test with [turmoil](https://docs.rs/turmoil), which simulates the network and disk:
+Then write the test. [turmoil](https://docs.rs/turmoil) simulates the network and disk, and
+`openchaos::turmoil` is the version to use:
 
 ```rust
 use openchaos::CALM;
@@ -81,19 +81,20 @@ fn no_accepted_write_is_lost() {
     });
 }
 
-async fn my_server(_name: &str) -> turmoil::Result {
+async fn my_server(_name: &str) -> openchaos::turmoil::Result {
     Ok(())
 }
 ```
 
 Your servers need four things:
 
-1. In tests, `turmoil::net` instead of `tokio::net`, and `turmoil::fs::shim::std::fs` instead of
-   `std::fs`. Swap the import with `#[cfg(test)]`.
+1. In tests, `openchaos::turmoil::net` instead of `tokio::net`, and
+   `openchaos::turmoil::fs::shim::std::fs` instead of `std::fs`. Swap the import with
+   `#[cfg(test)]`.
 2. Tokio's tasks and timers. openchaos can't control real threads or `std::thread::sleep`.
 3. A timeout on every request. During a cut, an open connection goes silent and a new one is refused.
 4. A synced folder. A new file is lost in a crash until its folder is synced too, as on a real disk.
-   In tests, call `turmoil::fs::shim::std::fs::sync_dir`.
+   In tests, call `openchaos::turmoil::fs::shim::std::fs::sync_dir`.
 
 `rand`, `HashMap`, `std::time::Instant` and `SystemTime` need no change. openchaos answers the system
 calls they use. Every run starts on 1 January 2026, and its clock moves in steps of 1 ms.
@@ -136,6 +137,10 @@ plug-in is 15 lines on top of them.
 | `crates/openchaos-hegel` | A plug-in for [Hegel](crates/openchaos-hegel/README.md) tests. |
 | `crates/openchaos-ephyra` | A plug-in for [Ephyra](crates/openchaos-ephyra/README.md) properties. |
 | `crates/openchaos-bench` | Benchmarks. The `codspeed` workflow runs `benches/sim.rs` on every pull request. A small tool counts instructions under callgrind. |
+
+openchaos uses turmoil's main branch, pinned to one commit. In the 0.7.2 release a renamed file can
+lose its data, so correct code would fail. [`tests/disk.rs`](crates/openchaos/tests/disk.rs) has the
+three cases.
 
 ## License
 

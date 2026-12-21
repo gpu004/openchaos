@@ -9,6 +9,11 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/gpu004/openchaos"
 rust-version = "1.100"
 
+[workspace.dependencies]
+turmoil = { git = "https://github.com/tokio-rs/turmoil", rev = "5388c6a", features = [
+  "unstable-fs",
+] }
+
 [profile.dev]
 opt-level = 1
 

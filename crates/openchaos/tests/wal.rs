@@ -2,13 +2,13 @@
 //! acknowledges a write before `sync_all`.
 
 use core::time::Duration;
+use openchaos::turmoil::fs::shim::std::fs::{self, OpenOptions};
+use openchaos::turmoil::net::{TcpListener, TcpStream};
 use openchaos::{CALM, note};
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::time::{sleep, timeout};
-use turmoil::fs::shim::std::fs::{self, OpenOptions};
-use turmoil::net::{TcpListener, TcpStream};
 
 const LOG: &str = "/wal";
 

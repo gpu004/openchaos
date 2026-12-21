@@ -15,7 +15,6 @@ ephyra = "0.0.1"
 openchaos = { path = "../openchaos" }
 
 [dev-dependencies]
-turmoil = { version = "0.7.2", features = ["unstable-fs"] }
 tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
 
 [lints]
