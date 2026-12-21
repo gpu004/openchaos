@@ -2,11 +2,12 @@ use crate::entropy;
 use crate::plan::{Kind, Plan};
 use core::cell::RefCell;
 use core::fmt;
+use core::num::NonZero;
 use core::panic::AssertUnwindSafe;
 use core::time::Duration;
 use std::panic::{self, catch_unwind};
 use std::sync::Once;
-use std::thread;
+use std::thread::{self, ScopedJoinHandle};
 use turmoil::{Builder, Sim};
 
 const TIME_LIMIT: Duration = Duration::from_secs(60);
@@ -22,11 +23,43 @@ const TIME_LIMIT: Duration = Duration::from_secs(60);
 /// When a run fails, with a timeline and the smallest plan that still fails.
 pub fn check(runs: u64, hosts: &[&str], build: impl Fn(&mut Sim<'_>) + Sync) {
     let fails = |plan: &Plan| plan.fails(hosts, &build);
-    if let Some(plan) = (0..runs)
-        .map(|seed| Plan::random(seed, hosts.len()))
-        .find(fails)
-    {
+    let plans = (0..runs).map(|seed| Plan::random(seed, hosts.len()));
+    if let Some(plan) = first_failing(plans, fails) {
         plan.shrink(fails).check(hosts, build);
+    }
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the earliest failing plan wins, whichever thread is done first"
+)]
+pub(crate) fn first_failing(
+    mut plans: impl Iterator<Item = Plan>,
+    fails: impl Fn(&Plan) -> bool + Sync,
+) -> Option<Plan> {
+    let cores = thread::available_parallelism().map_or(1, NonZero::get);
+    loop {
+        let batch: Vec<Plan> = plans.by_ref().take(cores).collect();
+        if batch.is_empty() {
+            return None;
+        }
+        let failed: Vec<bool> = thread::scope(|scope| {
+            let runs: Vec<_> = batch
+                .iter()
+                .map(|plan| scope.spawn(|| fails(plan)))
+                .collect();
+            runs.into_iter().map(join).collect()
+        });
+        if let Some(first) = failed.iter().position(|&failed| failed) {
+            return batch.into_iter().nth(first);
+        }
+    }
+}
+
+fn join<T>(run: ScopedJoinHandle<'_, T>) -> T {
+    match run.join() {
+        Ok(result) => result,
+        Err(payload) => panic::resume_unwind(payload),
     }
 }
 
@@ -81,7 +114,7 @@ impl Plan {
 
     #[expect(
         clippy::disallowed_methods,
-        reason = "one thread at a time, and a new one gives every thread-local a fresh start"
+        reason = "a new thread gives every thread-local a fresh start, and nothing else shares it"
     )]
     fn run(&self, hosts: &[&str], build: &(impl Fn(&mut Sim<'_>) + Sync)) -> Outcome {
         catch_panics_quietly();
@@ -99,10 +132,7 @@ impl Plan {
                 timeline: TIMELINE.take(),
             }
         };
-        thread::scope(|scope| match scope.spawn(simulate).join() {
-            Ok(outcome) => outcome,
-            Err(payload) => panic::resume_unwind(payload),
-        })
+        thread::scope(|scope| join(scope.spawn(simulate)))
     }
 
     fn simulate(
