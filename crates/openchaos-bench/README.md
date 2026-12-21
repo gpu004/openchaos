@@ -16,15 +16,15 @@ Install Valgrind (`sudo apt-get install valgrind`), then mark the code to
 measure:
 
 ```rust
-openchaos_bench::bench(c"run/idle_1s", || plan.check(&hosts, build));
+openchaos_bench::bench(c"plan/draw", || Plan::random(0, 5));
 ```
 
 Outside Valgrind, `bench` only calls the closure. Run the program under the
 runner:
 
 ```bash
-cargo build --release --example sim_runs -p openchaos-bench
-cargo run -p openchaos-bench -- run --out-dir target/bench-head -- target/release/examples/sim_runs
+cargo build --release --example plans -p openchaos-bench
+cargo run -p openchaos-bench -- run --out-dir target/bench-head -- target/release/examples/plans
 ```
 
 `run` prints a table and writes `<out-dir>/report.json` with, per benchmark,
