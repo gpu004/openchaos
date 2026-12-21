@@ -11,7 +11,7 @@ rust() {
   cargo test --locked --workspace --doc
   RUSTDOCFLAGS="--cfg tokio_unstable -D warnings" cargo doc --locked --workspace --no-deps
   if command -v valgrind >/dev/null 2>&1; then
-    cargo build --locked -p openchaos-bench --example sim_runs
+    cargo build --locked -p openchaos-bench --example plans
     cargo test --locked -p openchaos-bench --test determinism -- --ignored
   else
     skipped=" (skipped: no valgrind, so no callgrind determinism test)"
