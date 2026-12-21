@@ -36,3 +36,16 @@ fn a_leak_is_reported() {
         });
     });
 }
+
+#[test]
+fn shrinking_on_all_cores_ends_at_the_same_plan_as_one_at_a_time() {
+    let fails = |plan: &Plan| plan.faults.len() > 1 && plan.faults[1].for_ms > plan.seed;
+    for seed in 0..100 {
+        let mut expected = Plan::random(seed, 3);
+        let plan = expected.clone();
+        while let Some(smaller) = expected.smaller().into_iter().find(fails) {
+            expected = smaller;
+        }
+        assert_eq!(plan.shrink(fails), expected);
+    }
+}

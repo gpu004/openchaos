@@ -1,3 +1,4 @@
+use crate::run::first_failing;
 use core::fmt;
 use core::time::Duration;
 use rand::rngs::SmallRng;
@@ -66,8 +67,8 @@ impl Plan {
 
     /// Makes the plan smaller for as long as it still `fails`.
     #[must_use]
-    pub fn shrink(mut self, fails: impl Fn(&Self) -> bool) -> Self {
-        while let Some(smaller) = self.smaller().into_iter().find(&fails) {
+    pub fn shrink(mut self, fails: impl Fn(&Self) -> bool + Sync) -> Self {
+        while let Some(smaller) = first_failing(self.smaller().into_iter(), &fails) {
             self = smaller;
         }
         self
