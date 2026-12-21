@@ -38,8 +38,8 @@ repo() {
   commit_subjects
   uvx typos@1.53.0
   uvx taplo@0.9.3 fmt --check
-  uvx --from shellcheck-py==0.12.0.1 shellcheck scripts/*.sh .githooks/*
-  uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.12.0.1 actionlint
+  uvx --from shellcheck-py==0.11.0.1 shellcheck scripts/*.sh .githooks/*
+  uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1 actionlint
   GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}"
   if [ -n "$GH_TOKEN" ]; then
     export GH_TOKEN

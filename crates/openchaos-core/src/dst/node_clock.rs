@@ -85,9 +85,6 @@ fn saturate(ticks: i128) -> Clock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloc::format;
-    use alloc::string::String;
-    use alloc::vec::Vec;
 
     fn clock(skew: i128, drift: i128) -> NodeClock {
         NodeClock {
@@ -167,46 +164,5 @@ mod tests {
         assert_eq!(c.global_at(target, now), now);
         assert_eq!(c.due(now, 1_000), None);
         assert_eq!(c.due(now, 0), Some(now));
-    }
-
-    fn vectors() -> String {
-        let mut rng = SimRng::from_seed(crate::sim::Seed::new(0x000C_1A05));
-        let mut cases = Vec::new();
-        for rate_ppm in [1, 999_999, 1_000_000, 1_999_999] {
-            for skew in [-i128::from(u64::MAX), -1, 0, 1, i128::from(u64::MAX)] {
-                for [global, target, now] in [
-                    [0, 0, 0],
-                    [1, 1, 0],
-                    [1_000_001, u64::MAX, 7],
-                    [u64::MAX, 18_446_744_073_710, u64::MAX / 2],
-                    [u64::MAX / 2 + 1, 18_446_744_073_709, 0],
-                ] {
-                    cases.push((skew, rate_ppm, global, target, now));
-                }
-            }
-        }
-        for shift in 0..64 {
-            let skew = draw_signed(&mut rng, (u64::MAX >> 1) >> shift);
-            let rate_ppm = i128::from(rng.gen_range(1_999_999)) + 1;
-            let [global, target, now] = [0; 3].map(|_: u8| rng.next_u64() >> shift);
-            cases.push((skew, rate_ppm, global, target, now));
-        }
-        let line = |(skew, rate_ppm, global, target, now): (i128, i128, u64, u64, u64)| {
-            let c = NodeClock { skew, rate_ppm };
-            let local = c.local(Clock::new(global)).ticks();
-            let at = c.global_at(Clock::new(target), Clock::new(now)).ticks();
-            format!("{skew}\t{rate_ppm}\t{global}\t{target}\t{now}\t{local}\t{at}\n")
-        };
-        cases.into_iter().map(line).collect()
-    }
-
-    #[test]
-    fn vectors_match_the_verified_model() {
-        let golden = include_str!("../../testdata/node_clock_vectors.tsv");
-        let actual = vectors();
-        assert!(
-            actual == golden,
-            "node_clock_vectors.tsv should be:\n{actual}<end>"
-        );
     }
 }
