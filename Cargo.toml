@@ -13,7 +13,7 @@ rust-version = "1.100"
 anyhow = "1"
 clap = "4"
 divan = { package = "codspeed-divan-compat", version = "6.2.0" }
-ephyra = "0.0.1"
+ephyra = "0.0.2"
 futures = "0.3"
 hegeltest = "0.54"
 libc = "0.2"
