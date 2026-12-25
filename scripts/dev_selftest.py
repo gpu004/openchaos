@@ -183,6 +183,8 @@ def landing(repo):
     (first / "loose").unlink()
     code, out = repo.dev("land", first)
     case("land pushes the checked commit to main", code == 0 and tip() == landed and "lint: u" in out, out)
+    shared = repo.sh("git rev-parse HEAD")[1].strip()
+    case("land updates the shared checkout", shared == landed, shared)
     commit(repo, second, "other.txt", "second")
     code, out = repo.dev("land", second)
     parent = repo.sh("git rev-parse HEAD~1", second)[1].strip()

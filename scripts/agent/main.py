@@ -2,7 +2,7 @@ import json
 import re
 import time
 
-from agent import remote
+from agent import remote, work
 from agent.shared import Stop, fetch, git, run, setting
 
 WORKFLOWS = ("lint", "codspeed")
@@ -138,6 +138,9 @@ def land(options):
 
 def confirm(commit):
     print(f"In main: {git('log', '-1', '--format=%h %s', commit)}", flush=True)
+    warning = work.update_shared()
+    if warning:
+        print(f"WARNING: {warning}")
     for name in WORKFLOWS:
         confirm_started(name, commit)
     print("See how CI ends with `scripts/dev ci --wait`. If it fails, fix main before anything else.")
