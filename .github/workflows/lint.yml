@@ -34,6 +34,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start installing Valgrind in the background
+        run: |
+          (
+            code=0
+            { sudo apt-get update -o Acquire::Languages=none && sudo apt-get install -y valgrind; } || code=$?
+            echo "$code" >"$RUNNER_TEMP/apt-status"
+          ) >"$RUNNER_TEMP/apt.log" 2>&1 </dev/null &
       - run: |
           rustup toolchain install "$TOOLCHAIN" --profile minimal --component rustfmt,clippy
           rustup default "$TOOLCHAIN"
@@ -42,7 +49,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.toolchain }}
-      - run: sudo apt-get update && sudo apt-get install -y valgrind
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Finish installing Valgrind
+        timeout-minutes: 5
+        run: |
+          for _ in $(seq 280); do [ -s "$RUNNER_TEMP/apt-status" ] && break; sleep 1; done
+          [ "$(cat "$RUNNER_TEMP/apt-status")" = 0 ] || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
       - if: github.event_name == 'schedule'
         run: cargo update
         env:

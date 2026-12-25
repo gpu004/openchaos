@@ -31,6 +31,7 @@ turmoil = { git = "https://github.com/tokio-rs/turmoil", rev = "5388c6a", featur
 
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
