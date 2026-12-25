@@ -215,10 +215,13 @@ def clippy():
 
 PARTS = {"arch": arch, "clippy": clippy}
 failures = 0
+cases = 0
 for part in sys.argv[1:] or PARTS:
     for name, passed, output in PARTS[part]():
-        verdict = "clean" if "control" in name else "rejected"
-        print(f"{verdict:9} {name}" if passed else f"FAILED    {name}\n{output}", flush=True)
+        cases += 1
         failures += not passed
+        if not passed:
+            print(f"FAILED    {name}\n{output}", flush=True)
 if failures:
     sys.exit(f"gate-selftest: {failures} case(s) went the wrong way")
+print(f"gate-selftest: {cases} cases went the right way")

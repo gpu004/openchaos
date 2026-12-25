@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "pre-push: nobody pushes to main, because such pushes have started no CI. Open a PR and run \`scripts/dev land\`." >&2
+    exit 1
+  fi
+done

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+import argparse
+import sys
+
+from agent import hook, pull, remote, work
+from agent.shared import Stop
+
+parser = argparse.ArgumentParser(prog="scripts/dev", description="One way to start, test, measure and land work.")
+commands = parser.add_subparsers(dest="name", required=True, metavar="COMMAND")
+
+
+def command(name, help, action, *arguments):
+    sub = commands.add_parser(name, help=help, description=help)
+    for flags, options in arguments:
+        sub.add_argument(*flags, **options)
+    sub.set_defaults(action=action)
+
+
+def argument(*flags, **options):
+    return flags, options
+
+
+JOB = argument("job")
+NUMBER = argument("number", nargs="?", help="default: the PR of this branch")
+BACKGROUND = argument("--background", action="store_true", help="return at once; follow with `wait`")
+LIMIT = argument("--limit", default="1h", help="stop the job after this long (default: 1h)")
+
+command("status", "Show unlanded work, overlaps, CI on main and jobs", lambda a: work.status())
+command("start", "Make a worktree from the newest main", lambda a: work.start(a.branch), argument("branch"))
+command("check", "Run the whole gate on the server", lambda a: remote.submit("sh scripts/check.sh all", a, "check"), BACKGROUND, LIMIT)
+command(
+    "run",
+    "Run one shell command on the server, on a snapshot of this worktree. Files it writes to $OUT are copied back",
+    lambda a: remote.submit(a.command, a),
+    argument("command", help="one quoted shell command"),
+    BACKGROUND,
+    LIMIT,
+)
+command(
+    "bench",
+    "Count instructions of every benchmark on one core, main against this worktree",
+    lambda a: remote.submit((remote.HERE / "bench.sh").read_text(encoding="utf-8"), a, "bench"),
+    BACKGROUND,
+    LIMIT,
+)
+command("jobs", "List recent jobs of every thread", lambda a: print(*(" ".join(j) for j in remote.jobs(30)), sep="\n"))
+command("wait", "Wait for a job and copy its results", lambda a: remote.wait(a.job), JOB)
+command("log", "Print the log of a job so far", lambda a: remote.show_log(a.job), JOB)
+command("stop", "Stop a job", lambda a: remote.stop(a.job), JOB)
+command("put", "Store a file or folder on the server", lambda a: remote.put(a.stored, a.path), argument("stored", metavar="NAME"), argument("path"))
+command("get", "Copy something stored back", lambda a: remote.get(a.stored, a.path), argument("stored", metavar="NAME"), argument("path"))
+command("files", "List what is stored", lambda a: remote.files())
+command("pr", "Show what blocks a PR: failed logs and CodSpeed", lambda a: pull.watch(a.number, a.wait), NUMBER, argument("--wait", action="store_true", help="return when every check has finished"))
+command(
+    "land",
+    "Merge a green PR and confirm that CI started on main",
+    lambda a: pull.land(a.number, a.slower),
+    NUMBER,
+    argument("--slower", metavar="REASON", help="merge although CodSpeed failed, with the reason in the merge commit"),
+)
+command("finish", "Remove the worktree of a landed branch", lambda a: work.finish(a.branch), argument("branch"))
+command("hook", "Used by .claude/settings.json", lambda a: hook.main(a.event), argument("event", choices=["session-start", "pre-tool"]))
+
+arguments = parser.parse_args()
+try:
+    sys.exit(arguments.action(arguments))
+except Stop as stop:
+    print(f"dev: {stop}", file=sys.stderr)
+    sys.exit(stop.code)
+except KeyboardInterrupt:
+    sys.exit(130)

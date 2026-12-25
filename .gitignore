@@ -4,3 +4,6 @@
 agent-tools/
 .hegel/
 .ephyra/
+__pycache__/
+.env*
+*.pem
