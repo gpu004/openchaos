@@ -48,6 +48,7 @@ jobs:
           TOOLCHAIN: ${{ matrix.toolchain }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          prefix-key: v1-rust # Raise this after a change to [profile] in Cargo.toml: the key does not cover it.
           key: ${{ matrix.toolchain }}
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: Finish installing Valgrind
