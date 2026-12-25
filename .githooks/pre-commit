@@ -3,7 +3,7 @@ set -eu
 
 if [ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ] &&
   [ "$(git worktree list --porcelain | grep -c '^worktree ')" -gt 1 ]; then
-  echo "pre-commit: other agents use this checkout. Run \`scripts/dev start <type>/<topic>\` and commit there." >&2
+  echo "pre-commit: other agents use this checkout. Run \`scripts/dev start NAME\` and commit there." >&2
   exit 1
 fi
 

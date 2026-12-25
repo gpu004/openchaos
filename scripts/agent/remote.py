@@ -23,8 +23,7 @@ def place():
     host, _, root = remote.partition(":")
     if not (host and root):
         raise Stop(
-            "No compute server is set. Run `git config openchaos.remote HOST:/FOLDER`, "
-            "or push the branch and let CI check it.",
+            "No compute server is set. Run `git config openchaos.remote HOST:/FOLDER`.",
             OFFLINE,
         )
     return host, f"{root}/agent"
@@ -42,7 +41,7 @@ def reconnect():
     raise Stop(
         f"The compute server is not reachable: {result}\n"
         "Jobs already started keep running. Do not run cargo on this machine instead.\n"
-        "Commit, push the branch and let CI check it, or ask the user once to log in.",
+        "Ask the user once to log in.",
         OFFLINE,
     )
 
@@ -94,7 +93,7 @@ def snapshot():
 def commit_range():
     base = git("merge-base", "origin/main", "HEAD", check=False)
     if not base:
-        raise Stop("This branch shares no history with origin/main. Run `git fetch origin`.")
+        raise Stop("This worktree shares no history with origin/main. Run `git fetch origin`.")
     return f"{base}..{git('rev-parse', 'HEAD')}"
 
 
@@ -120,8 +119,8 @@ def start(command, limit, label):
         state, job = prepared.stdout.split()
         print(f"{job}: the same command on the same files is already {state}")
         return job
-    branch = git("branch", "--show-current") or "detached"
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", branch).strip("-")[:40]
+    tree_name = Path(git("rev-parse", "--show-toplevel")).name
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", tree_name).strip("-")[:40]
     job = f"{slug}-{time.strftime('%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     push = ["git", "push", "--quiet", "--no-verify", f"{host}:{root}/repo.git", f"{commit}:refs/jobs/{job}"]
     pushed = talk(push, 180)
@@ -132,7 +131,7 @@ def start(command, limit, label):
         f"printf %s {shlex.quote(text)} >{name}"
         for name, text in {
             "key": f"{key}\n",
-            "about": f"{branch} {tree[:12]} {label}\n",
+            "about": f"{tree_name} {tree[:12]} {label}\n",
             "command": f"{command}\n",
             "job.sh": (HERE / "job.sh").read_text(encoding="utf-8"),
         }.items()
@@ -244,3 +243,9 @@ def submit(command, options, label=None):
     job = start(command, options.limit, label or command.splitlines()[0][:80])
     sys.stdout.flush()
     return 0 if options.background else wait(job)
+
+
+def bench(options):
+    script = (HERE / "bench.sh").read_text(encoding="utf-8")
+    base = git("rev-parse", options.base) if options.base else ""
+    return submit(f"BENCH_BASE={base}\n{script}", options, "bench")

@@ -7,20 +7,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from agent import pull  # noqa: E402
+from agent import main  # noqa: E402
 
 GATE = 'disallowed-types = [\n  { path = "std::Bad", reason = "x" },\n]\nexcessive-nesting-threshold = 5\n'
 SSH = '#!/bin/sh\n[ ! -e "$SSH_BROKEN" ] || exit 255\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec sh -c "$*"\n'
-PASS = {"name": "rust", "workflow": "lint", "result": "SUCCESS", "link": ""}
-OPEN = {
-    "state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE", "headRefOid": "abcdef1234", "comments": [],
-    "checks": [PASS, {**PASS, "name": "benchmarks", "workflow": "codspeed"}, {**PASS, "name": pull.CODSPEED, "workflow": ""}],
-}
-SLOWER = (
-    "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n## Merging this PR will **degrade performance by 13.06%**\n"
-    "| \N{CROSS MARK} | [`` shrink ``](https://x?a=b) | 16.4 s | 18.8 s | -13.06% |\n"
-    "Comparing <code>feat/x</code> (0000000) with <code>main</code> (1111111)"
-)
+RUNS = '[{"url":"u","workflowName":"lint","status":"queued","conclusion":""}]'
+GREEN = [
+    {"id": i, "name": name, "status": "completed", "conclusion": "success", "details_url": "", "output": {"summary": ""}}
+    for i, name in enumerate(main.NEEDED)
+]
+SLOWER = "| \N{CROSS MARK} | [`` shrink ``](https://x?a=b) | 16.4 s | 18.8 s | -13.06% |\nran on different hardware"
 failures = []
 
 
@@ -41,7 +37,7 @@ class Repo:
         self.folder = Path(folder).resolve()
         self.main = self.folder / "main"
         write(self.folder / "bin/ssh", SSH, 0o755)
-        write(self.folder / "bin/gh", "#!/bin/sh\nexit 1\n", 0o755)
+        write(self.folder / "bin/gh", f"#!/bin/sh\necho '{RUNS}'\n", 0o755)
         self.broken = self.folder / "broken"
         clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "COMMIT_RANGE"}
         self.env = {
@@ -53,6 +49,7 @@ class Repo:
         write(self.main / "clippy.toml", GATE)
         write(self.main / "Cargo.toml", '[workspace.lints.clippy]\nexit = "deny"\n')
         write(self.main / "scripts/lint_arch.py", "MAX_LINES = 500\n")
+        write(self.main / "scripts/check.sh", "test ! -e bad\n")
         write(self.main / ".gitignore", "/target/\n")
         self.sh(f"git add -A && git commit -qm base && git remote add origin {self.folder}/origin.git && git push -q origin main && git fetch -q")
         self.sh(f"git config core.hooksPath {ROOT}/.githooks && git config openchaos.remote server:{self.folder}/server")
@@ -74,8 +71,8 @@ class Repo:
 
 
 def worktrees(repo):
-    code, out = repo.dev("start feat/one")
-    tree = repo.folder / "trees/feat-one"
+    code, out = repo.dev("start one")
+    tree = repo.folder / "trees/one"
     case("start makes a worktree", code == 0 and tree.is_dir(), out)
     case("edit in the shared checkout is denied", repo.denied("Edit", file_path=str(repo.main / "a.rs")))
     case("edit in a worktree is allowed", not repo.denied("Edit", file_path=str(tree / "a.rs")))
@@ -86,24 +83,25 @@ def worktrees(repo):
         case(f"`{command}` is allowed", not repo.denied("Bash", command=command))
     code, out = repo.sh("git commit -q --allow-empty -m 'chore: X'")
     case("commit in the shared checkout is refused", code != 0 and "scripts/dev start" in out, out)
-    code, out = repo.sh("git push origin $(git commit-tree 'HEAD^{tree}' -p HEAD -m x):main", tree)
-    case("push to main is refused", code != 0 and "nobody pushes to main" in out, out)
+    for target, reason in (("main", "scripts/dev land"), ("topic", "no branches")):
+        code, out = repo.sh(f"git push origin $(git commit-tree 'HEAD^{{tree}}' -p HEAD -m x):refs/heads/{target}", tree)
+        case(f"a plain push to {target} is refused", code != 0 and reason in out, out)
     write(tree / "a.txt", "one")
     out = repo.dev("status")[1]
-    case("status shows uncommitted work", "feat/one" in out and "1 uncommitted files" in out, out)
-    code, out = repo.dev("finish feat/one")
+    case("status shows uncommitted work", "  one:" in out and "1 uncommitted files" in out, out)
+    code, out = repo.dev("finish one")
     case("finish keeps unlanded work", code != 0 and tree.is_dir(), out)
     repo.sh("git remote set-url origin /nowhere")
-    code, out = repo.dev("finish feat/one")
+    code, out = repo.dev("finish one")
     case("finish needs a fresh main", code != 0 and "fetch failed" in out and tree.is_dir(), out)
     repo.sh(f"git remote set-url origin {repo.folder}/origin.git")
-    repo.dev("start feat/two")
-    write(repo.folder / "trees/feat-two/a.txt", "two")
+    repo.dev("start two")
+    write(repo.folder / "trees/two/a.txt", "two")
     out = repo.dev("status", tree)[1]
-    case("status warns about the same file", "`feat/two` also changes a.txt" in out, out)
-    code, out = repo.sh("git -C trees/feat-two clean -fdq", repo.folder)
-    code, out = repo.dev("finish feat/two")
-    case("finish removes a landed worktree", code == 0 and not (repo.folder / "trees/feat-two").exists(), out)
+    case("status warns about the same file", "`two` also changes a.txt" in out, out)
+    code, out = repo.sh("git -C trees/two clean -fdq", repo.folder)
+    code, out = repo.dev("finish two")
+    case("finish removes a landed worktree", code == 0 and not (repo.folder / "trees/two").exists(), out)
     return tree
 
 
@@ -162,23 +160,63 @@ def gate(repo, tree):
     case("a stated reason is allowed and printed", code == 0 and "wrong rule" in out, out)
 
 
-def pulls():
-    red = {**PASS, "result": "FAILURE"}
-    for name, change, expected in (
-        ("a green PR can land", {}, None),
-        ("a red check blocks", {"checks": [*OPEN["checks"], red]}, "failed"),
-        ("a red beta job does not", {"checks": [*OPEN["checks"], {**red, "name": "rust (beta)"}]}, None),
-        ("a running check blocks", {"checks": [*OPEN["checks"], {**PASS, "result": ""}]}, "still running"),
-        ("CI that never started blocks", {"checks": []}, "lint never reported"),
-        ("a missing CodSpeed result blocks", {"checks": OPEN["checks"][:2]}, "CodSpeed Performance Analysis never reported"),
-        ("a conflict blocks", {"mergeable": "CONFLICTING"}, "merge origin/main"),
+def commit(repo, tree, path, text):
+    write(tree / path, text)
+    repo.sh(f"git add {path} && git commit --no-verify -qm 'chore: X'", tree)
+    return repo.sh("git rev-parse HEAD", tree)[1].strip()
+
+
+def landing(repo):
+    first, second = repo.folder / "trees/first", repo.folder / "trees/second"
+    repo.dev("start first")
+    repo.dev("start second")
+    tip = lambda: repo.sh("git -C origin.git rev-parse main", repo.folder)[1].strip()
+    before = tip()
+    commit(repo, first, "bad", "x")
+    code, out = repo.dev("land", first)
+    case("a failed gate pushes nothing", code != 0 and tip() == before and "Nothing was pushed" in out, out)
+    repo.sh("git reset -q --hard origin/main", first)
+    landed = commit(repo, first, "shared.txt", "first")
+    write(first / "loose", "x")
+    code, out = repo.dev("land", first)
+    case("uncommitted files block landing", code != 0 and tip() == before, out)
+    (first / "loose").unlink()
+    code, out = repo.dev("land", first)
+    case("land pushes the checked commit to main", code == 0 and tip() == landed and "lint: u" in out, out)
+    commit(repo, second, "other.txt", "second")
+    code, out = repo.dev("land", second)
+    parent = repo.sh("git rev-parse HEAD~1", second)[1].strip()
+    case("land rebases when main moved", code == 0 and parent == landed and "main moved" in out, out)
+    commit(repo, first, "other.txt", "conflict")
+    before = tip()
+    code, out = repo.dev("land", first)
+    status = repo.sh("git status", first)[1]
+    case("a conflict is named and undone", code != 0 and "other.txt" in out and "rebase in progress" not in status, out + status)
+    case("a conflict pushes nothing", tip() == before)
+    write(second / "bad", "x")
+    repo.sh("git add bad && git commit --no-verify -qm 'chore: X'", second)
+    repo.broken.touch()
+    code, out = repo.dev("land", second)
+    case("no server means no push", code == 75 and tip() == before, out)
+    code, out = repo.dev("land --unchecked 'server is down'", second)
+    case("a stated reason lands without the gate", code == 0 and tip() != before and "server is down" in out, out)
+    repo.broken.unlink()
+
+
+def ci():
+    red = {**GREEN[0], "conclusion": "failure"}
+    for name, checks, expected in (
+        ("green CI is green", GREEN, None),
+        ("a red check counts", [*GREEN[1:], red], "repo hygiene failed"),
+        ("a red beta job does not", [*GREEN, {**red, "name": "rust (beta)"}], None),
+        ("a running check counts", [*GREEN[1:], {**red, "status": "in_progress"}], "still running"),
+        ("CI that never started counts", [], "repo hygiene has not reported"),
+        ("a missing CodSpeed result counts", GREEN[:-1], "CodSpeed Performance Analysis has not reported"),
     ):
-        problems = pull.blockers({**OPEN, **change})
-        case(name, not problems if expected is None else expected in " ".join(problems), str(problems))
-    lines, moved = pull.codspeed({**OPEN, "comments": [{"body": SLOWER}]})
-    text = "\n".join(lines)
-    case("CodSpeed changes are listed", moved and "shrink: 16.4 s -> 18.8 s -> -13.06%" in text, text)
-    case("an old CodSpeed report is named", "not for the current head" in text, text)
+        found = main.problems(checks)
+        case(name, not found if expected is None else expected in " ".join(found), str(found))
+    text = "\n".join(main.codspeed([{**GREEN[-1], "output": {"summary": SLOWER}}]))
+    case("CodSpeed changes are listed", "shrink: 16.4 s -> 18.8 s -> -13.06%" in text and "different hardware" in text, text)
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -186,10 +224,11 @@ with tempfile.TemporaryDirectory() as directory:
     tree = worktrees(repo)
     if sys.platform == "linux":
         jobs(repo, tree)
+        landing(repo)
     else:
-        print("skipped  dev: jobs (needs Linux)")
+        print("skipped  dev: jobs and landing (need Linux)")
     gate(repo, tree)
-pulls()
+ci()
 if failures:
     sys.exit(f"dev-selftest: {len(failures)} case(s) failed")
 print("dev-selftest: passed")

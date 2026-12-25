@@ -1,7 +1,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-base=${COMMIT_RANGE%%..*}
+base=${BENCH_BASE:-${COMMIT_RANGE%%..*}}
 head=$(git rev-parse HEAD)
 
 build() {

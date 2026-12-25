@@ -38,7 +38,7 @@ if loosened:
     print("\n".join(loosened))
     if not reason:
         sys.exit(
-            "gate-diff: this branch makes the gate weaker. Fix the code instead. If the rule is wrong, "
+            "gate-diff: this change makes the gate weaker. Fix the code instead. If the rule is wrong, "
             "add the trailer `Gate-Loosened: <reason>` to the commit and tell the user before you land it."
         )
     print(f"gate-diff: allowed because: {reason}")

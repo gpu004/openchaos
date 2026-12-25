@@ -1,6 +1,6 @@
 ---
 name: structural-review
-description: "Review a branch for simpler structure: wrong owner, duplicate state, bolted-on branches, needless wrappers. Use before opening a PR that adds or restructures modules."
+description: "Review your unlanded work for simpler structure: wrong owner, duplicate state, bolted-on branches, needless wrappers. Use before landing a change that adds or restructures modules."
 ---
 
 # Structural review
@@ -19,6 +19,6 @@ Flag these, most serious first:
 
 Skip naming nits and anything `scripts/check.sh` reports. A few findings you are sure of beat a long list.
 
-Fix what you accept, then rerun `scripts/check.sh`. Do not open the PR while a finding from 1 to 4 is open, unless the PR says why.
+Fix what you accept, then run `scripts/dev land`. Do not land while a finding from 1 to 4 is open, unless the commit message says why.
 
-In the PR, give each finding as `file:line`, the problem, and the simpler structure. If you also wrote the change, say so, because a self-review is not independent.
+In your reply, give each finding as `file:line`, the problem, and the simpler structure. If you also wrote the change, say so, because a self-review is not independent.

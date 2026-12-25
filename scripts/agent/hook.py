@@ -22,7 +22,7 @@ def refusal(event):
         return None
     path = arguments.get("file_path") or arguments.get("notebook_path")
     if path and Path(path).is_absolute() and in_shared_checkout(path):
-        return "Several agents read this checkout, so nobody edits it. Run `scripts/dev start <type>/<topic>` and edit in the worktree it prints."
+        return "Several agents read this checkout, so nobody edits it. Run `scripts/dev start NAME` and edit in the worktree it prints."
     return None
 
 

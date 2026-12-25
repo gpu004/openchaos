@@ -11,7 +11,7 @@ Assume every contributor is an agent that sees only the files it opened, copies 
 
 ## Find the mistake classes
 
-First, read failed CI runs (`gh run list --status failure`, then `gh run view <id> --log-failed`), recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Include scheduled runs on main, because no PR shows them. Group the mistakes into classes. A class counts once it has happened twice, or once if it is still failing.
+First, read failed CI runs (`gh run list --status failure`, then `scripts/dev ci <commit>`), recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Include scheduled runs on main, because nobody watches them. Group the mistakes into classes. A class counts once it has happened twice, or once if it is still failing.
 
 Look for causes outside the repo too: a new upstream release, an unpinned tool, a GitHub setting, or a setup step that a clone never ran. Pin the version, or make `scripts/check.sh` fail when the setup is missing. If only the operator can change the cause, name the exact setting and ask.
 

@@ -1,9 +1,13 @@
 #!/bin/sh
 set -eu
 
-while read -r _ _ remote_ref _; do
-  if [ "$remote_ref" = refs/heads/main ]; then
-    echo "pre-push: nobody pushes to main, because such pushes have started no CI. Open a PR and run \`scripts/dev land\`." >&2
+while read -r _ commit remote_ref _; do
+  [ "$remote_ref" = refs/heads/main ] || {
+    echo "pre-push: this repo has no branches. Land on main with \`scripts/dev land\`." >&2
     exit 1
-  fi
+  }
+  [ "$(git config --get openchaos.landing || true)" = "$commit" ] || {
+    echo "pre-push: \`scripts/dev land\` runs the gate on the server, then pushes to main." >&2
+    exit 1
+  }
 done
