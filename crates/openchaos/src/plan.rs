@@ -2,7 +2,7 @@ use crate::run::first_failing;
 use core::fmt;
 use core::time::Duration;
 use rand::rngs::SmallRng;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use std::collections::BTreeSet;
 
 const MAX_FAULTS: u64 = 6;

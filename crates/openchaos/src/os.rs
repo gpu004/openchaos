@@ -13,7 +13,7 @@ use core::slice;
 use core::time::Duration;
 use libc::{c_int, clockid_t, timespec};
 use rand::rngs::SmallRng;
-use rand::{RngCore, SeedableRng};
+use rand::{Rng, SeedableRng};
 
 const DAYS_FROM_1970_TO_2026: u64 = 20_454;
 const START: Duration = Duration::from_hours(24 * DAYS_FROM_1970_TO_2026);

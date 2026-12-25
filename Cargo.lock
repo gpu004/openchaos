@@ -851,7 +851,7 @@ dependencies = [
  "openraft-macros",
  "openraft-rt",
  "openraft-rt-tokio",
- "rand 0.9.5",
+ "rand 0.10.5",
  "serde",
  "serde_json",
  "tokio",
