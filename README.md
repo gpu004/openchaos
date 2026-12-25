@@ -132,6 +132,45 @@ openchaos picks the faults. To also vary what your clients send, let Hegel or Ep
 For another library, use `Plan::random`, `Plan::fails`, `Plan::shrink` and `Plan::check`. The Hegel
 plug-in is 15 lines on top of them.
 
+## Bugs reported to other projects
+
+I reported 130 bugs in 31 open-source projects between April and December 2026, from
+[gpu004](https://github.com/gpu004), and 66 of them are fixed. I didn't find them with openchaos.
+Many came from property tests written with [Hegel](https://hegel.dev).
+
+These are some of them. [TROPHIES.md](TROPHIES.md) has every report and its status.
+
+- [gVisor](https://github.com/gvisor/gvisor): if a TCP segment is lost and the peer's window then
+  shrinks below its size, the sender never sends again
+  ([#18616](https://github.com/gvisor/gvisor/issues/18616), open). A blocking `sendmsg()` on a Unix
+  socket can deliver the data and drop the file descriptor sent with it
+  ([#18619](https://github.com/gvisor/gvisor/issues/18619), open).
+- [Pingora](https://github.com/cloudflare/pingora): with a limit of one range per request, it ignores
+  every `Range` header ([#1063](https://github.com/cloudflare/pingora/issues/1063), fix in review).
+- [vLLM router](https://github.com/vllm-project/router): a stop sequence that starts with a non-ASCII
+  letter can panic the decoder ([#259](https://github.com/vllm-project/router/issues/259), fixed).
+  Repeated `Set-Cookie` headers collapse into one
+  ([#262](https://github.com/vllm-project/router/issues/262), fixed).
+- [Crane](https://github.com/bloomberg/crane): in its C++ transactional memory, a blocked transaction
+  may never wake up ([#134](https://github.com/bloomberg/crane/issues/134), fix in review), and two
+  transactions can commit a result that no serial order allows
+  ([#135](https://github.com/bloomberg/crane/issues/135), fix in review). Both also showed up in
+  [Antithesis](https://antithesis.com) runs.
+- [tar-rs](https://github.com/composefs/tar-rs): reading an entry of a truncated archive returns `Ok`
+  with only part of the data ([#484](https://github.com/composefs/tar-rs/issues/484), fix in review).
+- [simd-json](https://github.com/simd-lite/simd-json): it writes NaN and infinity as finite numbers
+  that can't be parsed back ([#489](https://github.com/simd-lite/simd-json/issues/489), fixed).
+- [Alchemy](https://github.com/alchemy-run/alchemy): the end of a secret leaks into redacted output
+  when a shorter secret is its prefix and a chunk ends between them
+  ([#2399](https://github.com/alchemy-run/alchemy/issues/2399), fixed).
+- [rift](https://github.com/anomalyco/rift): two creates with the same name at the same time can both
+  fail and remove the destination ([#30](https://github.com/anomalyco/rift/issues/30), fixed).
+- [T3 Code](https://github.com/pingdotgg/t3code): a message sent to a deleted thread starts a live
+  provider turn on the hidden thread
+  ([#41220](https://github.com/pingdotgg/t3code/issues/41220), fixed).
+- [dial9](https://github.com/dial9-rs/dial9): an 18-byte trace makes the decoder allocate 32 GiB and
+  abort ([#1063](https://github.com/dial9-rs/dial9/issues/1063), fixed).
+
 ## What is in this repository
 
 | Folder | Contents |
