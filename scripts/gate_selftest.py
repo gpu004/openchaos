@@ -21,12 +21,16 @@ COMMENT = "Comment in Rust source"
 DEPENDENCY = "is not on the allowlist"
 PRIVATE_DOC = "not public"
 TYPE = "which core already owns"
+OWN_VERSION = "outside the root Cargo.toml"
+HELD = "needs both an exact version and a reason"
 
 ARCH_PLANTS = [
     ("core dep hegeltest", CORE_MANIFEST, '[dependencies.hegeltest]\nversion = "0.46"', DEPENDENCY),
     ("core dep renamed hegeltest", CORE_MANIFEST, '[dependencies.pbt]\npackage = "hegeltest"\nversion = "0.46"', DEPENDENCY),
     ("core dep tokio", CORE_MANIFEST, '[dependencies.tokio]\nversion = "1"', DEPENDENCY),
     ("core dev-dep hegeltest", CORE_MANIFEST, '[dev-dependencies.hegeltest]\nversion = "0.46"', DEPENDENCY),
+    ("version in a crate", "crates/openchaos-hegel/Cargo.toml", '[dev-dependencies.libc]\nversion = "0.2"', OWN_VERSION),
+    ("short version in a crate", "crates/openchaos-hegel/Cargo.toml", '[build-dependencies]\nlibc = "0.2"', OWN_VERSION),
     ("second struct Plan", BENCH, "pub struct Plan;", TYPE),
     ("second private enum Kind", BENCH, "enum Kind {}", TYPE),
     ("second type alias Fault", BENCH, "pub type Fault = u8;", TYPE),
@@ -166,6 +170,10 @@ def arch_cases():
         yield name, expected, lambda copy, path=path, text=text: append(copy, path, text)
     yield "crate without [lints]", "does not inherit", lambda copy: replace(
         copy, CORE_MANIFEST, "[lints]\nworkspace = true\n", ""
+    )
+    yield "exact version without a reason", HELD, lambda copy: replace(copy, "Cargo.toml", 'libc = "0.2"', 'libc = "=0.2.191"')
+    yield "reason without an exact version", HELD, lambda copy: replace(
+        copy, "Cargo.toml", "[workspace.metadata.held]\n", '[workspace.metadata.held]\nlibc = "because"\n'
     )
     yield "core moved to another directory", DEPENDENCY, rename_core
     comment = lambda copy: append(copy, CORE, "// narration")

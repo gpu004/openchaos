@@ -1,0 +1,49 @@
+name: dependencies
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: report old dependencies
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # Open, edit and close the one dependencies issue.
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "dependencies: newer releases are out"
+        shell: bash
+        run: |
+          code=0
+          report="$(scripts/dev update --check)" || code=$?
+          echo "$report"
+          [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
+
+          issue="$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title |
+            jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')"
+
+          if [ "$code" = 0 ]; then
+            [ -z "$issue" ] || gh issue close "$issue" --comment "Everything that is not held is up to date."
+            exit 0
+          fi
+          body="$(printf 'Run scripts/dev update in a new worktree, then check and land it.\n\n~~~text\n%s\n~~~\n' "$report")"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body "$body"
+          else
+            gh issue create --assignee "$GITHUB_REPOSITORY_OWNER" --title "$TITLE" --body "$body"
+          fi

@@ -11,11 +11,11 @@ keywords = ["testing", "simulation", "tokio", "property-testing", "hegel"]
 categories = ["development-tools::testing"]
 
 [dependencies]
-hegeltest = "0.54"
+hegeltest.workspace = true
 openchaos = { path = "../openchaos" }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["io-util", "net", "rt", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt", "time"] }
 
 [lints]
 workspace = true

@@ -10,6 +10,21 @@ repository = "https://github.com/gpu004/openchaos"
 rust-version = "1.100"
 
 [workspace.dependencies]
+anyhow = "1"
+clap = "4"
+divan = { package = "codspeed-divan-compat", version = "6.2.0" }
+ephyra = "0.0.1"
+futures = "0.3"
+hegeltest = "0.54"
+libc = "0.2"
+openraft = "=0.10.0-alpha.37"
+openraft-macros = "=0.10.0-alpha.37"
+openraft-rt = "=0.10.0-alpha.37"
+openraft-rt-tokio = "=0.10.0-alpha.37"
+rand = "0.9"
+serde = "1"
+serde_json = "1"
+tokio = "1"
 turmoil = { git = "https://github.com/tokio-rs/turmoil", rev = "5388c6a", features = [
   "unstable-fs",
 ] }
@@ -54,6 +69,15 @@ unreachable = "deny"
 unused_result_ok = "deny"
 unwrap_used = "deny"
 use_debug = "deny"
+
+[workspace.metadata]
+seeds = ["rand", "rand_chacha", "rand_core", "rand_distr", "tokio", "turmoil"]
+
+[workspace.metadata.held]
+openraft = "tests/openraft must find bug #2167, which is in this release"
+openraft-macros = "must match openraft"
+openraft-rt = "must match openraft"
+openraft-rt-tokio = "must match openraft"
 
 [workspace.metadata.blaze.unsafe-scripts]
 clap_derive = { reason = "audited", kind = "proc-macro" }

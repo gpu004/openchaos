@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from agent import hook, main, remote, work
+from agent import hook, main, remote, update, work
 from agent.shared import Stop
 
 parser = argparse.ArgumentParser(prog="scripts/dev", description="One way to start, test, measure and land work.")
@@ -63,6 +63,13 @@ command(
     main.land,
     LIMIT,
     argument("--unchecked", metavar="REASON", help="push without the gate, for when the server is unreachable"),
+)
+command(
+    "update",
+    "Move every dependency, action and tool to its newest release, except held ones",
+    update.update,
+    argument("names", nargs="*", metavar="NAME", help="move only these"),
+    argument("--check", action="store_true", help=f"change nothing; exit with {update.BEHIND} if something is behind"),
 )
 command("finish", "Remove a worktree whose work is in main", lambda a: work.finish(a.tree), argument("tree", metavar="NAME"))
 command("hook", "Used by .claude/settings.json", lambda a: hook.main(a.event), argument("event", choices=["session-start", "pre-tool"]))

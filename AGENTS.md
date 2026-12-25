@@ -13,6 +13,7 @@
 | Explain a CodSpeed change | `scripts/dev bench` |
 | Push your commits to main | `scripts/dev land` |
 | See failed logs and CodSpeed on main | `scripts/dev ci --wait` |
+| Move dependencies, actions and tools to their newest release | `scripts/dev update` |
 | Remove the landed worktree | `scripts/dev finish topic` |
 
 - There are no branches and no PRs. Commit in your worktree, then land. `land` rebases on the newest main, runs the whole gate on that exact commit, pushes, and confirms that CI started. If CI on main then fails, fix that first.
@@ -48,6 +49,7 @@ Each rule says why no type, lint or script enforces it. A new rule must do the s
 | --- | --- |
 | `plan.rs`: how faults are drawn or shrunk | The report of `finds_openraft_issue_2167_and_shrinks_it_to_one_crash` before and after, and how many runs the search and the shrinking took |
 | `run.rs`: how faults are applied | A timeline with the crash, restart, cut or reconnect you changed |
+| The version of anything in `seeds` in `Cargo.toml` | The report of `finds_openraft_issue_2167_and_shrinks_it_to_one_crash` before and after. Land it alone, because saved plans may replay differently |
 | Anything that runs once per simulated millisecond | The CodSpeed result for `run` and `search`, and the table from `scripts/dev bench` if it moved |
 
 ## Skills

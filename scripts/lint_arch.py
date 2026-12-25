@@ -36,6 +36,8 @@ TYPE_DEFINITION = re.compile(r"\b(?:struct|enum|union|trait|type)\s+(\w+)")
 TYPOGRAPHY = re.compile("[\u2014\u201c\u201d]")
 PINNED_ACTION = re.compile(r"\S+@[0-9a-f]{40} # v\d+\.\d+\.\d+")
 
+OWN_VERSION = re.compile(r"""(?:^(?!(?:path|package)\s*=)[\w-]+|\b(?:version|git))\s*=\s*["']""")
+
 violations = []
 
 
@@ -76,10 +78,11 @@ def blank(match):
     return re.sub(r"[^\n]", " ", match.group())
 
 
-def packages_by_manifest():
-    metadata = json.loads(
-        output_of("cargo", "metadata", "--no-deps", "--format-version", "1")
-    )
+def workspace():
+    return json.loads(output_of("cargo", "metadata", "--no-deps", "--format-version", "1"))
+
+
+def packages_by_manifest(metadata):
     return {
         Path(p["manifest_path"]).relative_to(ROOT).as_posix(): p
         for p in metadata["packages"]
@@ -111,6 +114,34 @@ def check_manifests(packages, core):
                     f"Dependency `{dependency['name']}` is not on the allowlist.",
                     "Core stays small and free of property-testing libraries. Put the feature in its own crate.",
                 )
+
+
+def check_versions(packages, held):
+    for manifest in packages:
+        in_dependencies = False
+        for number, line in enumerate(read(manifest).splitlines(), 1):
+            if line.startswith("["):
+                in_dependencies = "dependencies" in line
+            elif in_dependencies and OWN_VERSION.search(line):
+                report(
+                    manifest,
+                    number,
+                    "Dependency version outside the root Cargo.toml.",
+                    "Put the version in [workspace.dependencies] and write `name.workspace = true` here.",
+                )
+    exact = {
+        dependency["name"]
+        for package in packages.values()
+        for dependency in package["dependencies"]
+        if dependency["req"].startswith("=")
+    }
+    for name in sorted(exact ^ {name for name, reason in held.items() if reason.strip()}):
+        report(
+            "Cargo.toml",
+            1,
+            f"`{name}` needs both an exact version and a reason, or neither.",
+            "Pin it with `=` and say why in [workspace.metadata.held], or remove both.",
+        )
 
 
 def check_comments(path, text, code):
@@ -209,9 +240,11 @@ def check_typography():
                 )
 
 
-packages = packages_by_manifest()
+metadata = workspace()
+packages = packages_by_manifest(metadata)
 core = core_manifest(packages)
 check_manifests(packages, core)
+check_versions(packages, metadata["metadata"]["held"])
 check_sources(core.replace("Cargo.toml", "src/"))
 check_workflows()
 check_typography()

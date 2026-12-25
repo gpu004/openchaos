@@ -7,7 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from agent import main  # noqa: E402
+from agent import main, update  # noqa: E402
+from agent.shared import Stop  # noqa: E402
 
 GATE = 'disallowed-types = [\n  { path = "std::Bad", reason = "x" },\n]\nexcessive-nesting-threshold = 5\n'
 SSH = '#!/bin/sh\n[ ! -e "$SSH_BROKEN" ] || exit 255\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec sh -c "$*"\n'
@@ -221,6 +222,75 @@ def ci():
     case("CodSpeed changes are listed", "shrink: 16.4 s -> 18.8 s -> -13.06%" in text and "different hardware" in text, text)
 
 
+MANIFEST = """[workspace.dependencies]
+free = "0.0.1"
+alias = { package = "renamed", version = "3.0" }
+kept = "=1.0.0-alpha.1"
+seeded = { version = "0.9", features = ["x"] }
+sim = { git = "https://x/sim", rev = "aaaaaaa", features = ["y"] }
+
+[profile.dev]
+opt-level = 1
+"""
+LOCK = "".join(
+    f'name = "{name}"\nversion = "{version}"\nsource = "{source}+u"\n'
+    for name, version, source in (
+        ("free", "0.0.1", "registry"), ("kept", "1.0.0-alpha.1", "registry"), ("seeded", "0.9.5", "registry"),
+        ("seeded", "0.10.5", "registry"), ("deep", "2.0.0", "registry"), ("renamed", "3.0.1", "registry"), ("sim", "0.7.2", "git"),
+    )
+)
+OLD, NEW = "a" * 40, "b" * 40
+TEXTS = {
+    update.MANIFEST: MANIFEST,
+    update.GATE: "uvx --from lint-py==1.0.1 lint\nuvx --from x --with lint-py==1.0.1 y\n",
+    "one.yml": f"uses: a/b@{OLD} # v1.2.3\n",
+    "two.yml": f"uses: a/b@{OLD} # v1.2.3\nbins: cargo-x@6.2.0\n",
+}
+NEWEST = {"free": "0.0.2", "renamed": "4.1.0", "kept": "1.0.0", "seeded": "0.10.5", "sim": "bbbbbbb", "lint-py": "1.1.0", "a/b": "2.0.0", "cargo-x": "6.2.0"}
+
+
+def updates():
+    for requirement, version, expected in (
+        ("1", "1.9.0", "1"), ("1", "2.3.4", "2"), ("0.54", "0.54.10", "0.54"), ("0.54", "0.60.1", "0.60"),
+        ("0.0.1", "0.0.2", "0.0.2"), ("6.2.0", "6.3.0", "6.2.0"), ("0.9", "1.0.0", "1.0"),
+    ):
+        got = update.raised(requirement, version)
+        case(f"{requirement} becomes {expected} for {version}", got == expected, got)
+
+    release = lambda vers, yanked=False, rust=None: json.dumps({"name": "x", "vers": vers, "yanked": yanked, "rust_version": rust})
+    index = "\n".join([release("1.9.0"), release("1.10.0"), release("1.11.0", rust="1.200"), release("1.12.0", yanked=True), release("2.0.0-rc.1")])
+    case("yanked, unstable and too new releases are skipped", update.newest_release(index, "1.100") == "1.10.0")
+    tags = f"{OLD}\trefs/tags/v9.0.0\n{OLD}\trefs/tags/v10.0.0\n{NEW}\trefs/tags/v10.0.0^{{}}\n{OLD}\trefs/tags/v11\n"
+    case("an annotated tag resolves to its commit", update.newest_tag(tags) == ("10.0.0", NEW))
+
+    pins = update.pins_in(TEXTS, LOCK)
+    newest = {pin: update.Newest(NEWEST[pin.name], NEW) for pin in pins}
+    held, seeds = {"kept": "why"}, ["seeded", "sim"]
+    chosen, left = update.decide(pins, newest, held, seeds, [])
+    names = lambda moves: sorted({move.pin.name for move in moves})
+    case("held and seeded ones stay", names(chosen) == ["a/b", "free", "lint-py", "renamed"], names(chosen))
+    case("what stays is reported", names(left) == ["kept", "seeded", "sim"], names(left))
+    case("a seeded one moves by name", names(update.decide(pins, newest, held, seeds, ["seeded"])[0]) == ["seeded"])
+    for name in ("kept", "unknown"):
+        try:
+            update.decide(pins, newest, held, seeds, [name])
+            case(f"{name} is refused by name", False)
+        except Stop:
+            pass
+
+    after = dict(TEXTS)
+    for move in chosen + left[1:]:
+        for path in move.pin.files:
+            after[path] = update.rewrite(after[path], move)
+    whole = "\n".join(after.values())
+    for text, count in (
+        ('free = "0.0.2"', 1), ('package = "renamed", version = "4.1"', 1), ('kept = "=1.0.0-alpha.1"', 1), ('seeded = { version = "0.10", features', 1),
+        ('rev = "bbbbbbb", features', 1), ("lint-py==1.1.0", 2), (f"a/b@{NEW} # v2.0.0", 2), ("cargo-x@6.2.0", 1),
+    ):
+        case(f"the files say {text}", whole.count(text) == count, whole)
+    case("the lockfile update leaves held and seeded ones", update.lock_specs(LOCK, held, seeds, []) == ["deep@2.0.0", "free@0.0.1", "renamed@3.0.1"])
+
+
 with tempfile.TemporaryDirectory() as directory:
     repo = Repo(directory)
     tree = worktrees(repo)
@@ -231,6 +301,7 @@ with tempfile.TemporaryDirectory() as directory:
         print("skipped  dev: jobs and landing (need Linux)")
     gate(repo, tree)
 ci()
+updates()
 if failures:
     sys.exit(f"dev-selftest: {len(failures)} case(s) failed")
 print("dev-selftest: passed")
