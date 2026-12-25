@@ -14,7 +14,7 @@ SSH = '#!/bin/sh\n[ ! -e "$SSH_BROKEN" ] || exit 255\nwhile [ "$1" = -o ]; do sh
 PASS = {"name": "rust", "workflow": "lint", "result": "SUCCESS", "link": ""}
 OPEN = {
     "state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE", "headRefOid": "abcdef1234", "comments": [],
-    "checks": [PASS, {**PASS, "name": "benchmarks", "workflow": "codspeed"}],
+    "checks": [PASS, {**PASS, "name": "benchmarks", "workflow": "codspeed"}, {**PASS, "name": pull.CODSPEED, "workflow": ""}],
 }
 SLOWER = (
     "<!-- __CODSPEED_PERFORMANCE_REPORT_COMMENT__ -->\n## Merging this PR will **degrade performance by 13.06%**\n"
@@ -93,6 +93,10 @@ def worktrees(repo):
     case("status shows uncommitted work", "feat/one" in out and "1 uncommitted files" in out, out)
     code, out = repo.dev("finish feat/one")
     case("finish keeps unlanded work", code != 0 and tree.is_dir(), out)
+    repo.sh("git remote set-url origin /nowhere")
+    code, out = repo.dev("finish feat/one")
+    case("finish needs a fresh main", code != 0 and "fetch failed" in out and tree.is_dir(), out)
+    repo.sh(f"git remote set-url origin {repo.folder}/origin.git")
     repo.dev("start feat/two")
     write(repo.folder / "trees/feat-two/a.txt", "two")
     out = repo.dev("status", tree)[1]
@@ -165,7 +169,8 @@ def pulls():
         ("a red check blocks", {"checks": [*OPEN["checks"], red]}, "failed"),
         ("a red beta job does not", {"checks": [*OPEN["checks"], {**red, "name": "rust (beta)"}]}, None),
         ("a running check blocks", {"checks": [*OPEN["checks"], {**PASS, "result": ""}]}, "still running"),
-        ("CI that never started blocks", {"checks": []}, "never started"),
+        ("CI that never started blocks", {"checks": []}, "lint never reported"),
+        ("a missing CodSpeed result blocks", {"checks": OPEN["checks"][:2]}, "CodSpeed Performance Analysis never reported"),
         ("a conflict blocks", {"mergeable": "CONFLICTING"}, "merge origin/main"),
     ):
         problems = pull.blockers({**OPEN, **change})

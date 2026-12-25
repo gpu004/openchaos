@@ -6,6 +6,7 @@ from agent.shared import Stop, run
 
 FIELDS = "number,title,state,isDraft,mergeable,headRefOid,headRefName,statusCheckRollup,comments,url"
 NEEDED = ("lint", "codspeed")
+CODSPEED = "CodSpeed Performance Analysis"
 GOOD = ("SUCCESS", "NEUTRAL", "SKIPPED")
 BENCHMARK_ROW = re.compile(r"\|\s*(\S+)\s*\|\s*\[``\s*(.+?)\s*``\]\([^)]*\)\s*\|(.+)\|")
 LOG_PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t\S+Z ?")
@@ -43,7 +44,8 @@ def failed(pull):
 
 
 def missing(pull):
-    return [name for name in NEEDED if name not in {c["workflow"] for c in pull["checks"]}]
+    seen = {c[key] for c in pull["checks"] for key in ("workflow", "name")}
+    return [name for name in (*NEEDED, CODSPEED) if name not in seen]
 
 
 def settle(number):
@@ -51,6 +53,8 @@ def settle(number):
     grace = time.monotonic() + 120
     while True:
         pull = read(number)
+        if pending(pull):
+            grace = time.monotonic() + 120
         undecided = missing(pull) or (pull["state"], pull["mergeable"]) == ("OPEN", "UNKNOWN")
         late = undecided and time.monotonic() < grace
         if not pending(pull) and not late:
@@ -103,7 +107,7 @@ def report(pull):
 def blockers(pull):
     problems = [f"{c['name']} failed" for c in failed(pull) if not optional(c)]
     problems += [f"{name} is still running" for name in pending(pull)]
-    problems += [f"the {name} workflow never started: push again, or close and reopen the PR" for name in missing(pull)]
+    problems += [f"{name} never reported: push again, or close and reopen the PR" for name in missing(pull)]
     if pull["state"] != "OPEN":
         problems.append(f"the PR is {pull['state'].lower()}")
     elif pull["isDraft"]:

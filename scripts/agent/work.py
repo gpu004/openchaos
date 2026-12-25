@@ -14,9 +14,9 @@ def unlanded():
     for ref, branch in names:
         if branch in ("main", "HEAD", "origin"):
             continue
-        commits = git("cherry", "origin/main", ref, check=False).count("+")
+        commits = git("cherry", "origin/main", ref).count("+")
         path = places.get(branch)
-        dirty = git("status", "--porcelain", cwd=path, check=False).splitlines() if path else []
+        dirty = git("status", "--porcelain", cwd=path).splitlines() if path else []
         if not (commits or dirty):
             continue
         changed = git("diff", "--name-only", f"origin/main...{ref}", check=False).splitlines()
@@ -104,7 +104,8 @@ def start(branch):
 
 
 def finish(branch):
-    fetch()
+    if not fetch():
+        raise Stop("git fetch failed, so nothing can show that the branch landed.")
     path = next((c["path"] for c in checkouts()[1:] if c["branch"] == branch), None)
     if not path:
         raise Stop(f"No worktree has the branch {branch}.")
