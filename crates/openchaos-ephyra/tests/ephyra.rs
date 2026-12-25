@@ -58,7 +58,8 @@ async fn client(values: Vec<u8>) -> openchaos::turmoil::Result {
 
 fn no_write_is_lost(largest: u8) -> Report {
     let values = gens::vec(gens::int(0..=largest));
-    let config = Config::default().tests(100).seed(1).no_regressions();
+    let mut config = Config::default().tests(100).seed(1).no_regressions();
+    config.shrink.timeout_ms = None;
     check(&config, (plans(1), values), |(plan, values)| {
         plan.check(&["db"], |sim| {
             sim.host("db", store);
