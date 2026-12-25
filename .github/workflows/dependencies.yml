@@ -34,8 +34,8 @@ jobs:
           echo "$report"
           [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
 
-          issue="$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title |
-            jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')"
+          issue="$(gh issue list --state open --limit 1000 --json number,title,author |
+            jq -r --arg t "$TITLE" '[.[] | select(.title == $t and .author.login == "app/github-actions")][0].number // empty')"
 
           if [ "$code" = 0 ]; then
             [ -z "$issue" ] || gh issue close "$issue" --comment "Everything that is not held is up to date."

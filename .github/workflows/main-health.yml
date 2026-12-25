@@ -44,8 +44,8 @@ jobs:
                | {name, step: ([.steps[] | select(.conclusion == "failure") | .name][0] // "unknown")}]')"
           fi
 
-          issue="$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title |
-            jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')"
+          issue="$(gh issue list --state open --limit 1000 --json number,title,author |
+            jq -r --arg t "$TITLE" '[.[] | select(.title == $t and .author.login == "app/github-actions")][0].number // empty')"
 
           if [ "$state" = active ] && [ "$conclusion" = success ] &&
             [ "$age" -le "$MAX_AGE_DAYS" ] && [ "$jobs" = '[]' ]; then

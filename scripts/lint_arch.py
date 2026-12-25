@@ -218,6 +218,13 @@ def check_sources(core_src):
 def check_workflows():
     for workflow in tracked_and_new_files(".github/workflows/*.yml", ".github/workflows/*.yaml"):
         for number, line in enumerate(read(workflow).splitlines(), 1):
+            if re.search(r"\bissue list\b.*--(?:author|app|search)\b", line):
+                report(
+                    workflow,
+                    number,
+                    "Issue lookup through GitHub's search, which can miss an open issue and so open a duplicate.",
+                    "List with `--json number,title,author` and filter in jq.",
+                )
             uses = re.match(r"\s*(?:- )?uses:\s*(.*)", line)
             if uses and not PINNED_ACTION.fullmatch(uses.group(1)):
                 report(

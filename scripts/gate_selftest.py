@@ -55,6 +55,7 @@ ARCH_PLANTS = [
     ("unsafe in core outside os.rs", CORE, "unsafe fn f() {}", "unsafe outside"),
     ("action with a major-only comment", ".github/workflows/plant.yml", f"uses: a/b@{'0' * 40} # v1", "not pinned"),
     ("action pinned to a tag", ".github/workflows/plant.yml", "uses: a/b@v1.2.3", "not pinned"),
+    ("issue lookup through search", ".github/workflows/plant.yml", "run: gh issue list --author x", "can miss an open issue"),
     ("em dash in Markdown", "README.md", "a \N{EM DASH} b", "Em dash"),
     ("curly quotes in Markdown", "docs/a b.md", "\N{LEFT DOUBLE QUOTATION MARK}a\N{RIGHT DOUBLE QUOTATION MARK}", "Em dash"),
     ("em dash in Rust", CORE, 'const A: &str = "\N{EM DASH}";', "Em dash"),
