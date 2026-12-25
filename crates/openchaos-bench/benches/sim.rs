@@ -1,11 +1,9 @@
-use core::panic::AssertUnwindSafe;
 use core::time::Duration;
 use openchaos::turmoil::Sim;
 use openchaos::turmoil::fs::shim::std::fs::{self, OpenOptions};
 use openchaos::turmoil::net::{TcpListener, TcpStream};
 use openchaos::{CALM, Fault, Kind, Plan};
 use std::io;
-use std::panic;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::time::{Instant, sleep, timeout};
 
@@ -62,8 +60,8 @@ async fn write_until_calm(hosts: &[&str]) {
     drop(timeout(CALM, busy).await);
 }
 
-async fn write_until_one_fails(host: &str) -> openchaos::turmoil::Result {
-    let end = Instant::now() + CALM;
+async fn write_for_a_second(host: &str) -> openchaos::turmoil::Result {
+    let end = Instant::now() + Duration::from_secs(1);
     while Instant::now() < end {
         write(host).await?;
         sleep(Duration::from_millis(250)).await;
@@ -126,23 +124,33 @@ mod run {
 }
 
 mod search {
-    use super::{AssertUnwindSafe, HOSTS, panic, serve, store_cluster, write_until_one_fails};
+    use super::{Fault, HOSTS, Kind, Plan, Sim, serve, store_cluster, write_for_a_second};
 
-    #[divan::bench(args = [10])]
+    #[divan::bench(args = [4])]
     fn passing(runs: u64) {
         let hosts = &HOSTS[..3];
         openchaos::check(runs, hosts, |sim| store_cluster(sim, hosts));
     }
 
-    #[divan::bench(sample_count = 10)]
-    fn failing_and_shrinking() -> bool {
+    #[divan::bench]
+    fn shrinking() -> Plan {
         let hosts = &HOSTS[..1];
-        panic::catch_unwind(AssertUnwindSafe(|| {
-            openchaos::check(100, hosts, |sim| {
-                sim.host(hosts[0], serve);
-                sim.client("client", write_until_one_fails(hosts[0]));
-            });
-        }))
-        .is_err()
+        let build = |sim: &mut Sim<'_>| {
+            sim.host(hosts[0], serve);
+            sim.client("client", write_for_a_second(hosts[0]));
+        };
+        let crash = |at_ms, for_ms| Fault {
+            at_ms,
+            for_ms,
+            kind: Kind::Crash(0),
+        };
+        let plan = Plan {
+            seed: 0,
+            latency_ms: 1,
+            faults: vec![crash(100, 50), crash(400, 400)],
+        };
+        let smallest = plan.shrink(|plan| plan.fails(hosts, &build));
+        assert_eq!(smallest.faults.len(), 1, "{smallest}");
+        smallest
     }
 }

@@ -42,7 +42,7 @@ cargo run -p openchaos-bench -- compare target/bench-base/report.json target/ben
 ## Divan benchmarks
 
 `benches/sim.rs` holds Divan benchmarks of what a user waits for: one run
-(`run`), a search that passes and a search that fails and shrinks (`search`).
+(`run`), a search that passes and the shrinking of a failing plan (`search`).
 They are built with `codspeed-divan-compat`. The `codspeed` workflow uploads
 their results to [CodSpeed](https://app.codspeed.io/gpu004/openchaos) on every
 pull request. `cargo bench -p openchaos-bench --bench sim` runs them locally.
